@@ -197,8 +197,6 @@ Printing it gives you the filename of the image, and `url()` gives you its full 
 
 Each tag is a Markdown file in the `tags/` directory of your site, named after its id, which is what the pages store in their `tags` list. Its name and slug can be changed from the editor without touching the pages tagged with it, and its content is the description of the tag.
 
-Sites created with older versions of Pluma reference their tags by name. Run `pluma migrate-tags` once to create the file of each tag and store its id in the pages instead.
-
 The `tag` view receives the tag as `$tag`, and `$page->tags` is a list of them:
 
 | Attribute | Type | Description |

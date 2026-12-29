@@ -75,18 +75,6 @@ class AssetRepository
         return array_map(basename(...), $this->disk->files($assetsPath));
     }
 
-    public function moveDirectory(PagePath $from, PagePath $to): void
-    {
-        $oldDirectory = "assets/{$from}";
-        $newDirectory = "assets/{$to}";
-
-        if (! $this->disk->exists($oldDirectory)) {
-            return;
-        }
-
-        $this->disk->move($oldDirectory, $newDirectory);
-    }
-
     private function assetPath(PagePath $pagePath, string $filename): string
     {
         return "assets/{$pagePath}/$filename";
