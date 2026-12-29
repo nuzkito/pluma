@@ -15,11 +15,10 @@ use App\Domain\Ok;
 use App\Domain\Settings\SiteConfigLoader;
 use Carbon\Carbon;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Filesystem\Filesystem as LocalFilesystem;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
-
-use function Pest\Laravel\artisan;
 
 /*
 |--------------------------------------------------------------------------
@@ -105,12 +104,14 @@ expect()->extend('toBeMissingFromDisk', function () {
 /**
  * Scaffold a new site on a faked disk, and rebind the repositories that hold on to the old one.
  *
+ * Copies the template directly, as `pluma:new` does, to not boot the console on every test.
+ *
  * @param  string  $fakeDiskName  The directory under storage/framework/testing/disks that holds the site.
  */
 function initializeSite(string $fakeDiskName = 'current'): void
 {
     Storage::set('current', Storage::fake($fakeDiskName));
-    artisan('pluma:new');
+    (new LocalFilesystem)->copyDirectory(Storage::disk('template')->path('/'), Storage::disk('current')->path('/'));
     Storage::disk('current')->makeDirectory('pages');
 
     app()->instance(SiteConfigLoader::class, new SiteConfigLoader(Storage::disk('current')));

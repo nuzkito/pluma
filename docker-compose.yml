@@ -30,6 +30,11 @@ services:
       # Keep Pest's test impact analysis graph between runs, so `make test` only
       # re-runs the tests affected by the changes since the last run.
       - pest-cache:/tmp/pest
+    environment:
+      # The tests write their fake disks and compiled views to storage/. Keep
+      # them inside the container: the mounted repo is much slower to write to.
+      LARAVEL_STORAGE_PATH: /tmp/pluma/storage
+      VIEW_COMPILED_PATH: /tmp/pluma/storage/framework/views
     # Match the host user so vendor/ is not owned by root.
     user: "1000:1000"
     # Only started explicitly with `docker compose run`, never by `up`.

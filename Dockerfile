@@ -53,6 +53,14 @@ RUN apk add --no-cache --virtual .pcov-build-deps $PHPIZE_DEPS \
     && docker-php-ext-enable pcov \
     && apk del .pcov-build-deps
 
+# The CLI runs without OPcache by default, so every test compiles again the
+# views and config files it loads. The file cache shares the compiled code
+# between the processes of a parallel run. The optimizer is off because it can
+# remove lines that pcov would otherwise report as covered, and files are always
+# revalidated because some tests rewrite a view right after rendering it.
+RUN mkdir -p /tmp/opcache && chown 1000:1000 /tmp/opcache \
+    && printf 'opcache.enable_cli = 1\nopcache.file_cache = /tmp/opcache\nopcache.revalidate_freq = 0\nopcache.optimization_level = 0\n' > /usr/local/etc/php/conf.d/99-opcache.ini
+
 # Short tags break any template starting with an XML declaration.
 RUN printf 'short_open_tag = Off\n' > /usr/local/etc/php/conf.d/99-short-open-tag.ini
 
