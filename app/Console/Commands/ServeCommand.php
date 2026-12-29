@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Domain\Generator\SiteGenerator;
 use Composer\Autoload\ClassLoader;
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Process\InvokedProcess;
 use Illuminate\Process\InvokedProcessPool;
 use Illuminate\Process\Pool;
 use Illuminate\Support\Facades\Process;
@@ -16,7 +17,7 @@ class ServeCommand extends Command
 {
     protected $signature = 'pluma:serve {--host=127.0.0.1 : The host both servers bind to}';
 
-    protected $description = 'Generate the site and start the development server';
+    protected $description = 'Generate the site, start the development server and regenerate the site when its files change';
 
     public function handle(): int
     {
@@ -74,14 +75,29 @@ class ServeCommand extends Command
             echo $output;
         });
 
-        $this->waitWhileReadingOutput($servers);
+        $watcher = Process::path(base_path())
+            ->forever()
+            ->env([
+                'CURRENT_PATH' => $path,
+                'AUTOLOAD_PATH' => $autoloadPath,
+            ])
+            ->tty(Process::supportsTty())
+            ->start([PHP_BINARY, 'artisan', 'pluma:watch', '--no-interaction'], function (string $type, string $output) {
+                echo $output;
+            });
+
+        $this->waitWhileReadingOutput($servers, $watcher);
+
+        $watcher->stop();
 
         return self::SUCCESS;
     }
 
-    private function waitWhileReadingOutput(InvokedProcessPool $servers): void
+    private function waitWhileReadingOutput(InvokedProcessPool $servers, InvokedProcess $watcher): void
     {
         while ($servers->running()->isNotEmpty()) {
+            $watcher->running();
+
             usleep(100_000);
         }
     }

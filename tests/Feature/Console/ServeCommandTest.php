@@ -90,6 +90,16 @@ test('passes CURRENT_PATH as process environment variable', function () {
     });
 });
 
+test('starts the watcher on the site being served', function () {
+    Process::fake();
+
+    artisan('pluma:serve')
+        ->assertSuccessful();
+
+    Process::assertRan(fn ($process) => $process->command[2] === 'pluma:watch'
+        && ($process->environment['CURRENT_PATH'] ?? null) === disk()->path('/'));
+});
+
 test('passes the bound host and the hosts of the configured urls to both servers as allowed hosts', function () {
     config(['pluma.url' => 'http://preview.test:8001']);
 
@@ -148,13 +158,16 @@ test('fails without starting the servers when the host is not a valid host name 
     Process::assertNothingRan();
 })->with(['localhost;id', '$(id)', '"localhost"', 'local host', '']);
 
-test('shows the output of the preview server while the editor is still running', function () {
+test('shows the output of every process while the editor is running, and ends with the servers', function () {
     Process::fake([
         "*'artisan' 'serve'*" => Process::describe()
             ->output(['editor 1', 'editor 2', 'editor 3'])
             ->iterations(3),
         "*'-S'*" => Process::describe()
             ->output('preview 1'),
+        "*'pluma:watch'*" => Process::describe()
+            ->output('watcher 1')
+            ->iterations(100),
     ]);
 
     Process::preventStrayProcesses();
@@ -167,6 +180,6 @@ test('shows the output of the preview server while the editor is still running',
         $output = (string) ob_get_clean();
     }
 
-    expect($output)->toContain('editor 1', 'preview 1', 'editor 3')
+    expect($output)->toContain('editor 1', 'preview 1', 'watcher 1', 'editor 3')
         ->and(strpos($output, 'preview 1'))->toBeLessThan(strpos($output, 'editor 3'));
 });

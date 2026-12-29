@@ -65,6 +65,14 @@ You can config urls and ports in the `pluma-settings.json` file, or from the set
 
 Any changes you make to pages with the editor are automatically rebuilt and reflected in the preview.
 
+While the server is running, the site is also regenerated when you add, change or delete files in these directories with any other program. Reload the preview to see the result:
+
+- `views/`: the templates
+- `resources/`: CSS, JS and any other static file
+- `assets/`: images and the other files of your pages
+
+The Markdown files and `pluma-settings.json` are not watched, so run `pluma generate` after changing them outside the editor. Regenerating the site does not remove the output of deleted files: empty the `site/` folder first to get rid of it.
+
 ## Templates
 
 The templates of your site live in the `views/` directory and are plain [Blade](https://laravel.com/docs/blade) files, so you can edit them freely. Pluma renders one view per kind of output:
