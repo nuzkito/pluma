@@ -18,6 +18,7 @@ logs:
 
 # Install the PHP and frontend dependencies into the repository.
 install:
+	test -e .env || echo 'APP_ENV=local' > .env
 	docker compose run --rm composer install
 	docker compose run --rm node install
 
