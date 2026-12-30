@@ -1,4 +1,4 @@
-.PHONY: up stop down logs install update outdated build test
+.PHONY: up stop down logs install update outdated build test format
 
 # Start the development environment (editor, site preview and Vite dev server).
 up:
@@ -41,3 +41,7 @@ build:
 # from the test impact analysis cache.
 test:
 	docker compose run --rm --entrypoint php composer vendor/bin/pest --tia --parallel
+
+# Format the PHP code with Pint.
+format:
+	docker compose run --rm --entrypoint php composer vendor/bin/pint

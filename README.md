@@ -248,6 +248,7 @@ A `Makefile` wraps the most common commands, so you can use the shortcuts below 
 | `make up` | Starts the development environment |
 | `make build` | Builds the assets |
 | `make test` | Runs the tests affected by your changes |
+| `make format` | Formats the PHP code with Pint |
 
 The container runs the code from the repository, so install the PHP dependencies first:
 
