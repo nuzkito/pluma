@@ -3,7 +3,7 @@
 <div class="grid gap-6">
     <flux:heading size="xl">Settings</flux:heading>
 
-    <form wire:submit="save" class="grid gap-8">
+    <div class="grid gap-8">
         @foreach($this->groups as $group => $definitions)
             <flux:separator />
 
@@ -16,14 +16,14 @@
 
                         @switch($definition->type)
                             @case(SettingType::Boolean)
-                                <flux:checkbox wire:model="{{ $model }}" label="{{ $definition->label }}" description="{{ $definition->description }}" />
+                                <flux:checkbox wire:model.live="{{ $model }}" label="{{ $definition->label }}" description="{{ $definition->description }}" />
                                 @break
 
                             @case(SettingType::Integer)
                                 <flux:field>
                                     <flux:label>{{ $definition->label }}</flux:label>
                                     <flux:description>{{ $definition->description }}</flux:description>
-                                    <flux:input type="number" wire:model="{{ $model }}" />
+                                    <flux:input type="number" wire:model.live.blur="{{ $model }}" />
                                     <flux:error name="{{ $model }}" />
                                 </flux:field>
                                 @break
@@ -32,7 +32,7 @@
                                 <flux:field>
                                     <flux:label>{{ $definition->label }}</flux:label>
                                     <flux:description>{{ $definition->description }}</flux:description>
-                                    <flux:input type="datetime-local" wire:model="{{ $model }}" />
+                                    <flux:input type="datetime-local" wire:model.live="{{ $model }}" />
                                     <flux:error name="{{ $model }}" />
                                 </flux:field>
                                 @break
@@ -62,7 +62,7 @@
                                 <flux:field>
                                     <flux:label>{{ $definition->label }}</flux:label>
                                     <flux:description>{{ $definition->description }}</flux:description>
-                                    <flux:textarea wire:model="{{ $model }}" placeholder="One per line" />
+                                    <flux:textarea wire:model.live.blur="{{ $model }}" placeholder="One per line" />
                                     <flux:error name="{{ $model }}" />
                                 </flux:field>
                                 @break
@@ -89,7 +89,7 @@
                                 <flux:field>
                                     <flux:label>{{ $definition->label }}</flux:label>
                                     <flux:description>{{ $definition->description }}</flux:description>
-                                    <flux:select wire:model="{{ $model }}">
+                                    <flux:select wire:model.live="{{ $model }}">
                                         <flux:select.option value="">No type</flux:select.option>
                                         @foreach($this->typeOptions as $value => $label)
                                             <flux:select.option value="{{ $value }}">{{ $label }}</flux:select.option>
@@ -103,7 +103,7 @@
                                 <flux:field>
                                     <flux:label>{{ $definition->label }}</flux:label>
                                     <flux:description>{{ $definition->description }}</flux:description>
-                                    <flux:input wire:model="{{ $model }}" />
+                                    <flux:input wire:model.live.blur="{{ $model }}" />
                                     <flux:error name="{{ $model }}" />
                                 </flux:field>
                         @endswitch
@@ -111,9 +111,5 @@
                 </div>
             </flux:fieldset>
         @endforeach
-
-        <div class="flex justify-end">
-            <flux:button type="submit" variant="primary">Save</flux:button>
-        </div>
-    </form>
+    </div>
 </div>

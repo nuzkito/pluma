@@ -1,14 +1,12 @@
 <?php
 
-use App\Domain\Editor\Tag\MoveTagPages;
 use App\Domain\Editor\Type\TypeRepository;
 use App\Domain\Generator\Page\HighlightTheme;
-use App\Domain\Generator\SiteGenerator;
 use App\Domain\Settings\RemoveSettingImage;
 use App\Domain\Settings\SettingDefinition;
-use App\Domain\Settings\SettingsRepository;
 use App\Domain\Settings\SettingsSchema;
 use App\Domain\Settings\SettingType;
+use App\Domain\Settings\UpdateSetting;
 use App\Domain\Settings\UploadSettingImage;
 use Flux\Flux;
 use Illuminate\Validation\Rule;
@@ -75,6 +73,22 @@ new class extends Component
         }
     }
 
+    public function updatedValues(mixed $value, ?string $key, UpdateSetting $updateSetting): void
+    {
+        $definition = SettingsSchema::find((string) $key);
+
+        if ($definition === null || $definition->type === SettingType::Image) {
+            return;
+        }
+
+        $this->validateOnly("values.$key");
+
+        $updateSetting->__invoke($definition, $value)->match(
+            ok: fn () => Flux::toast('Settings saved.', variant: 'success'),
+            error: fn (string $error) => $this->addError("values.$key", $error),
+        );
+    }
+
     public function updatedNewImages(mixed $value, string $key, UploadSettingImage $uploadSettingImage): void
     {
         $upload = data_get($this->newImages, $key);
@@ -102,62 +116,6 @@ new class extends Component
         }
 
         data_set($this->images, $key, '');
-    }
-
-    public function save(SettingsRepository $settings, SiteGenerator $siteGenerator, MoveTagPages $moveTagPages): void
-    {
-        $this->validate();
-
-        $values = [];
-
-        foreach (SettingsSchema::definitions() as $definition) {
-            data_set($values, $definition->key, $definition->type->fromForm($this->value($definition)));
-        }
-
-        $currentTagsPath = (string) config('pluma.tags.pages_path');
-        $currentCreateTagPages = (bool) config('pluma.tags.create_pages');
-        $currentHighlightTheme = (string) config('pluma.highlight.theme');
-        $currentAllowStyleTags = (bool) config('pluma.html.allow_style_tags');
-        $currentAllowIframes = (bool) config('pluma.html.allow_iframes');
-        $currentAllowScriptTags = (bool) config('pluma.html.allow_script_tags');
-        $newTagsPath = (string) data_get($values, 'tags.pages_path');
-
-        $result = $moveTagPages->__invoke($currentTagsPath, $newTagsPath);
-
-        if ($result->isError()) {
-            $this->addError('values.tags.pages_path', $result->unwrapError());
-
-            return;
-        }
-
-        $settings->save($values);
-
-        $tagsPathChanged = trim($currentTagsPath, '/') !== trim($newTagsPath, '/');
-        $createTagPagesChanged = $currentCreateTagPages !== (bool) data_get($values, 'tags.create_pages');
-        $highlightThemeChanged = $currentHighlightTheme !== data_get($values, 'highlight.theme');
-        $allowStyleTagsChanged = $currentAllowStyleTags !== (bool) data_get($values, 'html.allow_style_tags');
-        $allowIframesChanged = $currentAllowIframes !== (bool) data_get($values, 'html.allow_iframes');
-        $allowScriptTagsChanged = $currentAllowScriptTags !== (bool) data_get($values, 'html.allow_script_tags');
-
-        if ($createTagPagesChanged && ! config('pluma.tags.create_pages')) {
-            $siteGenerator->removeTagPages();
-        }
-
-        if ($tagsPathChanged || $createTagPagesChanged || $highlightThemeChanged || $allowStyleTagsChanged || $allowIframesChanged || $allowScriptTagsChanged) {
-            $siteGenerator->generateAll();
-        } else {
-            $siteGenerator->copySiteImages();
-            $siteGenerator->regenerateIndex();
-        }
-
-        Flux::toast('Settings saved.', variant: 'success');
-    }
-
-    private function value(SettingDefinition $definition): mixed
-    {
-        return $definition->type === SettingType::Image
-            ? (string) data_get($this->images, $definition->key)
-            : data_get($this->values, $definition->key);
     }
 
     /**

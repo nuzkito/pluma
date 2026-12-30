@@ -39,7 +39,7 @@ test('loads current config values into the form', function () {
         ->assertSet('values.embedding.allowed_domains', "youtube.com\ngithub.com");
 });
 
-test('saves values to pluma-settings.json with grouped structure', function () {
+test('saves each value to pluma-settings.json as it changes, with grouped structure', function () {
     Livewire::test('pages::settings')
         ->set('values.title', 'New Title')
         ->set('values.description', 'A description')
@@ -48,7 +48,6 @@ test('saves values to pluma-settings.json with grouped structure', function () {
         ->set('values.rss.enabled', true)
         ->set('values.embedding.enabled', true)
         ->set('values.embedding.allowed_domains', "youtube.com\nx.com")
-        ->call('save')
         ->assertHasNoErrors();
 
     $saved = json_decode(disk()->get('pluma-settings.json'), true);
@@ -62,11 +61,36 @@ test('saves values to pluma-settings.json with grouped structure', function () {
     ]);
 });
 
+test('an invalid value is not saved and does not block the rest of the settings', function () {
+    $url = config('pluma.url');
+
+    Livewire::test('pages::settings')
+        ->set('values.url', 'not-a-url')
+        ->assertHasErrors(['values.url'])
+        ->set('values.title', 'New Title')
+        ->assertHasErrors(['values.url'])
+        ->assertHasNoErrors(['values.title']);
+
+    $saved = json_decode(disk()->get('pluma-settings.json'), true);
+
+    expect($saved['title'])->toBe('New Title')
+        ->and($saved['url'])->toBe($url);
+});
+
+test('ignores values for a setting that does not exist', function () {
+    $settings = disk()->get('pluma-settings.json');
+
+    Livewire::test('pages::settings')
+        ->set('values.unknown', 'value')
+        ->assertHasNoErrors();
+
+    expect(disk()->get('pluma-settings.json'))->toBe($settings);
+});
+
 test('saving updates the live config', function () {
     Livewire::test('pages::settings')
         ->set('values.tags.create_pages', true)
         ->set('values.tags.pages_path', 'topics')
-        ->call('save')
         ->assertHasNoErrors();
 
     expect(config('pluma.tags.create_pages'))->toBeTrue()
@@ -76,21 +100,18 @@ test('saving updates the live config', function () {
 test('validates that urls are required and valid', function () {
     Livewire::test('pages::settings')
         ->set('values.url', 'not-a-url')
-        ->call('save')
         ->assertHasErrors(['values.url']);
 });
 
 test('rejects an invalid language tag', function () {
     Livewire::test('pages::settings')
         ->set('values.language', 'not a language')
-        ->call('save')
         ->assertHasErrors(['values.language']);
 });
 
 test('rejects an invalid x username', function (string $key) {
     Livewire::test('pages::settings')
         ->set("values.$key", 'not a username!')
-        ->call('save')
         ->assertHasErrors(["values.$key"]);
 })->with(['twitter.site', 'twitter.creator']);
 
@@ -99,7 +120,6 @@ test('saves the metadata of the site', function () {
         ->set('values.language', 'es-ES')
         ->set('values.author', 'Jane Doe')
         ->set('values.twitter.site', '@pluma')
-        ->call('save')
         ->assertHasNoErrors();
 
     $saved = json_decode(disk()->get('pluma-settings.json'), true);
@@ -131,7 +151,6 @@ describe('tag pages path', function () {
 
         Livewire::test('pages::settings')
             ->set('values.tags.pages_path', 'topics')
-            ->call('save')
             ->assertHasNoErrors();
 
         expect('assets/tags/laravel/cover.png')->toExistOnDisk()
@@ -148,7 +167,6 @@ describe('tag pages path', function () {
         Livewire::test('pages::settings')
             ->set('values.tags.create_pages', true)
             ->set('values.tags.pages_path', 'topics')
-            ->call('save')
             ->assertHasNoErrors();
 
         expect('site/topics/laravel/index.html')->toExistOnDisk()
@@ -171,7 +189,6 @@ describe('tag pages path', function () {
         Livewire::test('pages::settings')
             ->set('values.tags.create_pages', true)
             ->set('values.tags.pages_path', 'topics')
-            ->call('save')
             ->assertHasNoErrors();
 
         expect(disk()->get('site/tagged-post/index.html'))
@@ -185,15 +202,12 @@ describe('tag pages path', function () {
         disk()->makeDirectory('pages/topics');
 
         Livewire::test('pages::settings')
-            ->set('values.title', 'Not saved')
             ->set('values.tags.pages_path', 'topics')
-            ->call('save')
             ->assertHasErrors('values.tags.pages_path');
 
         $saved = json_decode(disk()->get('pluma-settings.json'), true);
 
-        expect($saved['tags']['pages_path'])->toBe('tags')
-            ->and($saved['title'])->not->toBe('Not saved');
+        expect($saved['tags']['pages_path'])->toBe('tags');
     });
 });
 
@@ -203,7 +217,6 @@ describe('create tag pages', function () {
 
         Livewire::test('pages::settings')
             ->set('values.tags.create_pages', true)
-            ->call('save')
             ->assertHasNoErrors();
 
         expect('site/tags/laravel/index.html')->toExistOnDisk();
@@ -218,7 +231,6 @@ describe('create tag pages', function () {
 
         Livewire::test('pages::settings')
             ->set('values.tags.create_pages', false)
-            ->call('save')
             ->assertHasNoErrors();
 
         expect('site/tags/laravel')->toBeMissingFromDisk()
@@ -248,14 +260,12 @@ describe('cover image', function () {
 
     test('uploading a cover image saves it to the settings file right away', function () {
         Livewire::test('pages::settings')
-            ->set('values.title', 'Not saved yet')
             ->set('newImages.cover_image', UploadedFile::fake()->image('cover.png'));
 
         $saved = json_decode(disk()->get('pluma-settings.json'), true);
 
         expect($saved['cover_image'])->toBe('cover.png')
-            ->and(config('pluma.cover_image'))->toBe('cover.png')
-            ->and($saved['title'])->not->toBe('Not saved yet');
+            ->and(config('pluma.cover_image'))->toBe('cover.png');
     });
 
     test('removing the cover image saves the empty value right away', function () {
@@ -342,7 +352,6 @@ describe('cover image', function () {
         Livewire::test('pages::settings')
             ->set('values.title', 'My Site')
             ->set('newImages.cover_image', UploadedFile::fake()->image('cover.png'))
-            ->call('save')
             ->assertHasNoErrors();
 
         $saved = json_decode(disk()->get('pluma-settings.json'), true);
@@ -394,15 +403,13 @@ describe('syntax highlighting theme', function () {
             ->assertSet('values.highlight.theme', 'highlight-light-lite');
     });
 
-    test('previews the selected theme without saving it', function () {
+    test('previews the selected theme', function () {
         Livewire::test('pages::settings')
             ->assertSeeHtml('id="highlight-theme-preview"')
             ->assertSeeHtml('<span style="color: #4285F4;">final</span>')
             ->set('values.highlight.theme', 'dracula')
             ->assertSeeHtml('background-color: #282A36;')
             ->assertSeeHtml('<span style="color: #FF79C6;">final</span>');
-
-        expect(config('pluma.highlight.theme'))->toBe('highlight-light-lite');
     });
 
     test('previews the default theme when the selected one does not exist', function () {
@@ -414,7 +421,6 @@ describe('syntax highlighting theme', function () {
     test('saves the selected theme', function () {
         Livewire::test('pages::settings')
             ->set('values.highlight.theme', 'dracula')
-            ->call('save')
             ->assertHasNoErrors();
 
         $saved = json_decode(disk()->get('pluma-settings.json'), true);
@@ -426,7 +432,6 @@ describe('syntax highlighting theme', function () {
     test('rejects a theme that does not exist', function () {
         Livewire::test('pages::settings')
             ->set('values.highlight.theme', 'unknown')
-            ->call('save')
             ->assertHasErrors(['values.highlight.theme']);
     });
 
@@ -435,7 +440,6 @@ describe('syntax highlighting theme', function () {
 
         Livewire::test('pages::settings')
             ->set('values.highlight.theme', 'dracula')
-            ->call('save')
             ->assertHasNoErrors();
 
         expect(disk()->get('site/code/index.html'))->toContain('<span style="color: #FF79C6;">new</span>');
@@ -447,7 +451,6 @@ test('regenerates the pages when style tags are allowed', function () {
 
     Livewire::test('pages::settings')
         ->set('values.html.allow_style_tags', true)
-        ->call('save')
         ->assertHasNoErrors();
 
     expect(disk()->get('site/styled/index.html'))->toContain("<style>\np { color: red; }\n</style>");
@@ -458,7 +461,6 @@ test('regenerates the pages when iframes are allowed', function () {
 
     Livewire::test('pages::settings')
         ->set('values.html.allow_iframes', true)
-        ->call('save')
         ->assertHasNoErrors();
 
     expect(disk()->get('site/framed/index.html'))->toContain('<iframe src="https://example.com"></iframe>');
@@ -469,7 +471,6 @@ test('regenerates the pages when script tags are allowed', function () {
 
     Livewire::test('pages::settings')
         ->set('values.html.allow_script_tags', true)
-        ->call('save')
         ->assertHasNoErrors();
 
     expect(disk()->get('site/scripted/index.html'))->toContain("<script>\nconsole.log('hello');\n</script>");
@@ -486,7 +487,6 @@ test('a new site has post as the default type and every type of the site is offe
 test('saves the default type', function (string $defaultType) {
     Livewire::test('pages::settings')
         ->set('values.types.default', $defaultType)
-        ->call('save')
         ->assertHasNoErrors();
 
     expect(json_decode(disk()->get('pluma-settings.json'), true)['types']['default'])->toBe($defaultType)
@@ -496,7 +496,6 @@ test('saves the default type', function (string $defaultType) {
 test('rejects a default type that does not exist', function () {
     Livewire::test('pages::settings')
         ->set('values.types.default', 'recipe')
-        ->call('save')
         ->assertHasErrors('values.types.default');
 });
 

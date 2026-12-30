@@ -61,7 +61,7 @@ function uploadCoverImage(string $snapshot): array
     ]]);
 }
 
-test('the cover image survives a form submit that resends the values of the browser', function () {
+test('the cover image survives an update that resends the values of the browser', function () {
     Storage::fake('tmp-for-tests');
 
     $snapshot = componentSnapshot(test()->get('/settings')->assertOk()->getContent());
@@ -71,11 +71,7 @@ test('the cover image survives a form submit that resends the values of the brow
     // The browser owns the inputs bound with wire:model, and the values it sends
     // back were rendered before the upload, so they know nothing about the cover
     // image and must not be able to clear it.
-    commit($component['snapshot'], ['values.title' => 'My Site', 'values.cover_image' => ''], [[
-        'path' => '',
-        'method' => 'save',
-        'params' => [],
-    ]]);
+    commit($component['snapshot'], ['values.title' => 'My Site', 'values.cover_image' => '']);
 
     $saved = json_decode(disk()->get('pluma-settings.json'), true);
 
@@ -84,7 +80,7 @@ test('the cover image survives a form submit that resends the values of the brow
         ->and(disk()->get('site/index.html'))->toContain('<img src="http://127.0.0.1:8001/cover.png"');
 });
 
-test('the cover image is saved without submitting the form', function () {
+test('uploading the cover image saves it', function () {
     Storage::fake('tmp-for-tests');
 
     $snapshot = componentSnapshot(test()->get('/settings')->assertOk()->getContent());
