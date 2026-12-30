@@ -15,6 +15,10 @@ use Uri\Rfc3986\Uri;
 
 class ServeCommand extends Command
 {
+    private const int DEFAULT_EDITOR_PORT = 8000;
+
+    private const int DEFAULT_PREVIEW_PORT = 8001;
+
     protected $signature = 'pluma:serve {--host=127.0.0.1 : The host both servers bind to}';
 
     protected $description = 'Generate the site, start the development server and regenerate the site when its files change';
@@ -29,68 +33,76 @@ class ServeCommand extends Command
             return self::FAILURE;
         }
 
-        $disk = Storage::disk('current');
+        $this->generateSite();
 
-        $generator = $this->laravel->make(SiteGenerator::class);
-
-        $this->info('Generating static site...');
-        $generator->generateAll();
-        $this->info('Site generated.');
-
-        $path = $disk->path('/');
-        $editorUrl = Uri::parse((string) config('pluma.editor_url'));
-        $previewUrl = Uri::parse((string) config('pluma.url'));
-        $editorPort = $editorUrl?->getPort() ?? 8000;
-        $previewPort = $previewUrl?->getPort() ?? 8001;
-        $allowedHosts = $this->allowedHosts($host, $editorUrl?->getHost(), $previewUrl?->getHost());
-        $siteDirectory = $disk->path('site');
-        $previewServerPath = base_path('resources/preview-server.php');
-
-        $autoloadPath = dirname((new ReflectionClass(ClassLoader::class))->getFileName(), 2).'/autoload.php';
-
-        $servers = Process::pool(function (Pool $pool) use (
-            $path,
-            $host,
-            $editorPort,
-            $previewPort,
-            $siteDirectory,
-            $previewServerPath,
-            $autoloadPath,
-            $allowedHosts,
-        ) {
-            $pool->path(base_path())
-                ->forever()
-                ->env([
-                    'CURRENT_PATH' => $path,
-                    'AUTOLOAD_PATH' => $autoloadPath,
-                    'PLUMA_ALLOWED_HOSTS' => $allowedHosts,
-                ])
-                ->tty(Process::supportsTty())
-                ->command([PHP_BINARY, 'artisan', 'serve', "--host=$host", "--port=$editorPort", '--no-reload']);
-            $pool->forever()
-                ->env(['PLUMA_ALLOWED_HOSTS' => $allowedHosts])
-                ->tty(Process::supportsTty())
-                ->command([PHP_BINARY, '-S', $this->hostWithPort($host, $previewPort), '-t', $siteDirectory, $previewServerPath]);
-        })->start(function (string $type, string $output, int $key) {
-            echo $output;
-        });
-
-        $watcher = Process::path(base_path())
-            ->forever()
-            ->env([
-                'CURRENT_PATH' => $path,
-                'AUTOLOAD_PATH' => $autoloadPath,
-            ])
-            ->tty(Process::supportsTty())
-            ->start([PHP_BINARY, 'artisan', 'pluma:watch', '--no-interaction'], function (string $type, string $output) {
-                echo $output;
-            });
+        $servers = $this->startServers($host);
+        $watcher = $this->startWatcher();
 
         $this->waitWhileReadingOutput($servers, $watcher);
 
         $watcher->stop();
 
         return self::SUCCESS;
+    }
+
+    private function generateSite(): void
+    {
+        $this->info('Generating static site...');
+        $this->laravel->make(SiteGenerator::class)->generateAll();
+        $this->info('Site generated.');
+    }
+
+    private function startServers(string $host): InvokedProcessPool
+    {
+        $editorUrl = Uri::parse((string) config('pluma.editor_url'));
+        $previewUrl = Uri::parse((string) config('pluma.url'));
+        $editorPort = $editorUrl?->getPort() ?? self::DEFAULT_EDITOR_PORT;
+        $previewPort = $previewUrl?->getPort() ?? self::DEFAULT_PREVIEW_PORT;
+        $allowedHosts = $this->allowedHosts($host, $editorUrl?->getHost(), $previewUrl?->getHost());
+
+        return Process::pool(function (Pool $pool) use ($host, $editorPort, $previewPort, $allowedHosts) {
+            $pool->path(base_path())
+                ->forever()
+                ->env([...$this->siteEnvironment(), 'PLUMA_ALLOWED_HOSTS' => $allowedHosts])
+                ->tty(Process::supportsTty())
+                ->command([PHP_BINARY, 'artisan', 'serve', "--host=$host", "--port=$editorPort", '--no-reload']);
+            $pool->forever()
+                ->env(['PLUMA_ALLOWED_HOSTS' => $allowedHosts])
+                ->tty(Process::supportsTty())
+                ->command([
+                    PHP_BINARY, '-S', $this->hostWithPort($host, $previewPort),
+                    '-t', Storage::disk('current')->path('site'), base_path('resources/preview-server.php'),
+                ]);
+        })->start($this->printOutput(...));
+    }
+
+    private function startWatcher(): InvokedProcess
+    {
+        return Process::path(base_path())
+            ->forever()
+            ->env($this->siteEnvironment())
+            ->tty(Process::supportsTty())
+            ->start([PHP_BINARY, 'artisan', 'pluma:watch', '--no-interaction'], $this->printOutput(...));
+    }
+
+    /**
+     * The variables that make a child process work on the site being served.
+     *
+     * @return array{CURRENT_PATH: string, AUTOLOAD_PATH: string}
+     */
+    private function siteEnvironment(): array
+    {
+        $vendorDirectory = dirname((new ReflectionClass(ClassLoader::class))->getFileName(), 2);
+
+        return [
+            'CURRENT_PATH' => Storage::disk('current')->path('/'),
+            'AUTOLOAD_PATH' => "$vendorDirectory/autoload.php",
+        ];
+    }
+
+    private function printOutput(string $type, string $output): void
+    {
+        echo $output;
     }
 
     private function waitWhileReadingOutput(InvokedProcessPool $servers, InvokedProcess $watcher): void

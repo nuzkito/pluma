@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Storage;
 
 class AssetRepository
 {
+    private const string BASE_DIRECTORY = 'assets';
+
     private Filesystem $disk;
 
     public function __construct()
@@ -17,12 +19,12 @@ class AssetRepository
 
     public function save(NewAsset $asset): void
     {
-        $this->disk->putFileAs("assets/{$asset->pagePath}", $asset->file, $asset->name);
+        $this->disk->putFileAs($this->directoryPath($asset->pagePath), $asset->file, $asset->name);
     }
 
     public function delete(Asset $asset): bool
     {
-        $assetPath = "assets/{$asset->pagePath}/{$asset->name}";
+        $assetPath = $this->assetPath($asset->pagePath, $asset->name);
 
         if (! $this->disk->exists($assetPath)) {
             return false;
@@ -35,7 +37,7 @@ class AssetRepository
 
     public function pruneEmptyDirectory(PagePath $pagePath): void
     {
-        $directory = "assets/{$pagePath}";
+        $directory = $this->directoryPath($pagePath);
 
         if ($this->disk->exists($directory) && empty($this->disk->files($directory))) {
             $this->disk->deleteDirectory($directory);
@@ -59,14 +61,14 @@ class AssetRepository
     {
         return array_map(fn (string $filename) => [
             'filename' => $filename,
-            'url' => route('assets.show', [$pagePath->__toString(), $filename]),
+            'url' => route('assets.show', [(string) $pagePath, $filename]),
         ], $this->filenames($pagePath));
     }
 
     /** @return array<int, string> */
     public function filenames(PagePath $pagePath): array
     {
-        $assetsPath = "assets/{$pagePath}";
+        $assetsPath = $this->directoryPath($pagePath);
 
         if (! $this->disk->exists($assetsPath)) {
             return [];
@@ -77,6 +79,11 @@ class AssetRepository
 
     private function assetPath(PagePath $pagePath, string $filename): string
     {
-        return "assets/{$pagePath}/$filename";
+        return "{$this->directoryPath($pagePath)}/$filename";
+    }
+
+    private function directoryPath(PagePath $pagePath): string
+    {
+        return self::BASE_DIRECTORY."/{$pagePath}";
     }
 }

@@ -16,13 +16,7 @@ class ShowAssetController
     ): BinaryFileResponse {
         $page = $repository->findByPath($path);
 
-        if (! $page) {
-            abort(404);
-        }
-
-        if (! $assets->exists($page->path, $filename)) {
-            abort(404);
-        }
+        abort_unless($page && $assets->exists($page->path, $filename), 404);
 
         return response()->file($assets->path($page->path, $filename));
     }

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Generator\Page;
 
+use App\Domain\FrontMatterDocument;
 use App\Domain\Generator\Tag\Tag;
 use App\Domain\Generator\Tag\TagRepository;
 use Carbon\Carbon;
@@ -9,8 +10,6 @@ use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use League\CommonMark\Extension\FrontMatter\Data\SymfonyYamlFrontMatterParser;
-use League\CommonMark\Extension\FrontMatter\FrontMatterParser;
 
 class PageRepository
 {
@@ -63,20 +62,17 @@ class PageRepository
      */
     private function fromFile(string $filePath, Collection $tags): Page
     {
-        $raw = $this->disk->get($filePath);
-        $parser = new FrontMatterParser(new SymfonyYamlFrontMatterParser);
-        $parsed = $parser->parse($raw);
-        $metadata = $parsed->getFrontMatter();
-        $content = $parsed->getContent();
+        $document = FrontMatterDocument::parse($this->disk->get($filePath));
+        $metadata = $document->metadata;
 
         return new Page(
             title: $metadata['title'],
             path: new PagePath($metadata['path']),
-            content: new Markdown($content),
+            content: new Markdown($document->content),
             created_at: Carbon::parse($metadata['created_at']),
-            published_at: isset($metadata['published_at']) ? Carbon::parse($metadata['published_at']) : null,
+            published_at: $document->date('published_at'),
             draft: $metadata['draft'] ?? false,
-            revised_at: isset($metadata['revised_at']) ? Carbon::parse($metadata['revised_at']) : null,
+            revised_at: $document->date('revised_at'),
             rss: $metadata['rss'] ?? false,
             tags: array_map(
                 fn (string $id) => $tags->get($id) ?? Tag::undefined($id),

@@ -17,4 +17,19 @@ class SettingDefinition
         public array $rules = [],
         public array $options = [],
     ) {}
+
+    public function isImage(): bool
+    {
+        return $this->type === SettingType::Image;
+    }
+
+    public function configKey(): string
+    {
+        return "pluma.{$this->key}";
+    }
+
+    public function currentValue(): mixed
+    {
+        return config($this->configKey());
+    }
 }

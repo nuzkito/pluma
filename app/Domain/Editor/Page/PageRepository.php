@@ -2,14 +2,12 @@
 
 namespace App\Domain\Editor\Page;
 
+use App\Domain\FrontMatterDocument;
 use Carbon\Carbon;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use League\CommonMark\Extension\FrontMatter\Data\SymfonyYamlFrontMatterParser;
-use League\CommonMark\Extension\FrontMatter\FrontMatterParser;
-use Symfony\Component\Yaml\Yaml;
 
 class PageRepository
 {
@@ -105,19 +103,11 @@ class PageRepository
         $this->disk->makeDirectory(self::BASE_DIRECTORY);
         $this->disk->makeDirectory('assets');
 
-        $newFilePath = self::BASE_DIRECTORY."/{$page->filename()}";
-
-        if ($oldPath !== null && $oldPath !== $page->path->__toString()) {
-            $oldFilePath = self::BASE_DIRECTORY."/$oldPath.md";
-
-            if ($this->disk->exists($oldFilePath)) {
-                $this->disk->move($oldFilePath, $newFilePath);
-            }
-
-            $this->moveAssetsDirectory($oldPath, $page->path);
+        if ($oldPath !== null && $oldPath !== (string) $page->path) {
+            $this->moveFiles($oldPath, $page);
         }
 
-        $this->disk->put($newFilePath, $this->toMarkdownFile($page));
+        $this->disk->put(self::BASE_DIRECTORY."/{$page->filename()}", (string) new FrontMatterDocument($page->toArray(), (string) $page->content));
     }
 
     public function delete(string $path): void
@@ -128,11 +118,12 @@ class PageRepository
 
     public function pathExists(string $path, ?string $excludePath = null): bool
     {
-        $directory = Str::contains($path, '/') ? Str::beforeLast($path, '/') : '';
+        if ($path === $excludePath) {
+            return false;
+        }
 
-        return $this->searchByDirectory($directory)
-            ->filter(fn (Page $page) => (string) $page->path === $path && (string) $page->path !== $excludePath)
-            ->isNotEmpty();
+        return $this->searchByDirectory(Directory::containing($path)->path)
+            ->contains(fn (Page $page) => (string) $page->path === $path);
     }
 
     /**
@@ -150,34 +141,35 @@ class PageRepository
             ->values();
     }
 
-    private function toMarkdownFile(Page $page): string
-    {
-        $yaml = Yaml::dump($page->toArray());
-
-        return "---\n$yaml---\n\n{$page->content}";
-    }
-
     private function fromFile(string $filePath): Page
     {
-        $raw = $this->disk->get($filePath);
-        $parser = new FrontMatterParser(new SymfonyYamlFrontMatterParser);
-        $parsed = $parser->parse($raw);
-        $metadata = $parsed->getFrontMatter();
-        $content = $parsed->getContent();
+        $document = FrontMatterDocument::parse($this->disk->get($filePath));
+        $metadata = $document->metadata;
 
         return new Page(
             title: $metadata['title'],
             path: new PagePath($metadata['path']),
-            content: new Markdown($content),
+            content: new Markdown($document->content),
             created_at: Carbon::parse($metadata['created_at']),
-            published_at: isset($metadata['published_at']) ? Carbon::parse($metadata['published_at']) : null,
+            published_at: $document->date('published_at'),
             draft: $metadata['draft'] ?? false,
-            revised_at: isset($metadata['revised_at']) ? Carbon::parse($metadata['revised_at']) : null,
+            revised_at: $document->date('revised_at'),
             rss: $metadata['rss'] ?? false,
             tags: $metadata['tags'] ?? [],
             cover_image: $metadata['cover_image'] ?? null,
             type: $metadata['type'] ?? null,
         );
+    }
+
+    private function moveFiles(string $oldPath, Page $page): void
+    {
+        $oldFilePath = self::BASE_DIRECTORY."/$oldPath.md";
+
+        if ($this->disk->exists($oldFilePath)) {
+            $this->disk->move($oldFilePath, self::BASE_DIRECTORY."/{$page->filename()}");
+        }
+
+        $this->moveAssetsDirectory($oldPath, $page->path);
     }
 
     private function moveAssetsDirectory(string $oldPath, PagePath $newPath): void

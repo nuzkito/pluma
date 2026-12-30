@@ -10,16 +10,12 @@ use Laravel\Head\Enums\OgType;
 use Laravel\Head\Enums\RobotsRule;
 use Laravel\Head\Enums\TwitterCard;
 use Laravel\Head\HeadManager;
-use Laravel\Head\Schema\Breadcrumbs;
-use Laravel\Head\Schema\Person;
-use Laravel\Head\Schema\SchemaFactory;
-use Laravel\Head\Schema\SchemaObject;
 
 class HeadTags
 {
     public function __construct(
         private HeadManager $head,
-        private SchemaFactory $schemas,
+        private StructuredData $structuredData,
         private AssetProcessor $assetProcessor,
     ) {}
 
@@ -36,14 +32,7 @@ class HeadTags
             ->url($web->url)
             ->image($image, $web->title);
 
-        $this->head->schema($this->filled($this->schemas->webSite(), [
-            'name' => $web->title,
-            'url' => "{$web->url}/",
-            'description' => $web->description,
-            'inLanguage' => $web->language,
-            'image' => $image?->url,
-            'author' => $this->author($web),
-        ]));
+        $this->head->schema($this->structuredData->webSite($web, $image));
     }
 
     /**
@@ -53,12 +42,7 @@ class HeadTags
     {
         $url = $web->url->append($page->path);
         $description = $page->content->excerpt() ?: $web->description;
-        $image = $page->cover_image
-            ? new HeadImage(
-                $url->append(rawurlencode($page->cover_image)),
-                SiteGenerator::ASSETS_DIRECTORY."/{$page->path}/{$page->cover_image}",
-            )
-            : $this->siteCoverImage($web);
+        $image = $this->coverImage($page->cover_image, $url, (string) $page->path) ?? $this->siteCoverImage($web);
 
         $this->forSite($web, $publishedPages)
             ->title($page->title)
@@ -76,19 +60,8 @@ class HeadTags
             $this->head->meta('article:modified_time', $page->revised_at->toAtomString());
         }
 
-        $this->head->schema($this->filled($this->schemas->article(), [
-            'headline' => $page->title,
-            'description' => $description,
-            'url' => "{$url}/",
-            'mainEntityOfPage' => "{$url}/",
-            'image' => $image?->url,
-            'datePublished' => $page->published_at,
-            'dateModified' => $page->revised_at,
-            'inLanguage' => $web->language,
-            'author' => $this->author($web),
-        ]));
-
-        $this->head->schema($this->breadcrumbs($web, $this->ancestors($page, $publishedPages), $page->title, $url));
+        $this->head->schema($this->structuredData->article($web, $page, $url, $description, $image));
+        $this->head->schema($this->structuredData->breadcrumbs($web, $this->ancestors($page, $publishedPages), $page->title, $url));
     }
 
     /**
@@ -98,12 +71,7 @@ class HeadTags
     {
         $url = $web->url->append($tag->path);
         $description = $tag->content->excerpt() ?: $web->description;
-        $image = $tag->cover_image
-            ? new HeadImage(
-                $url->append(rawurlencode($tag->cover_image)),
-                SiteGenerator::ASSETS_DIRECTORY."/{$tag->assetsPath()}/{$tag->cover_image}",
-            )
-            : $this->siteCoverImage($web);
+        $image = $this->coverImage($tag->cover_image, $url, $tag->assetsPath()) ?? $this->siteCoverImage($web);
 
         $this->forSite($web, $publishedPages)
             ->title($tag->name)
@@ -111,15 +79,8 @@ class HeadTags
             ->url($url)
             ->image($image, $tag->name);
 
-        $this->head->schema($this->filled($this->schemas->collectionPage(), [
-            'name' => $tag->name,
-            'description' => $description,
-            'url' => "{$url}/",
-            'image' => $image?->url,
-            'inLanguage' => $web->language,
-        ]));
-
-        $this->head->schema($this->breadcrumbs($web, [], $tag->name, $url));
+        $this->head->schema($this->structuredData->collectionPage($web, $tag, $url, $description, $image));
+        $this->head->schema($this->structuredData->breadcrumbs($web, [], $tag->name, $url));
     }
 
     /**
@@ -238,6 +199,18 @@ class HeadTags
         return $this;
     }
 
+    private function coverImage(?string $filename, Url $url, string $assetsPath): ?HeadImage
+    {
+        if (! $filename) {
+            return null;
+        }
+
+        return new HeadImage(
+            $url->append(rawurlencode($filename)),
+            SiteGenerator::ASSETS_DIRECTORY."/{$assetsPath}/{$filename}",
+        );
+    }
+
     private function siteCoverImage(Web $web): ?HeadImage
     {
         return $this->siteImage($web->cover_image);
@@ -250,11 +223,6 @@ class HeadTags
         }
 
         return new HeadImage($image->url(), SiteGenerator::ASSETS_DIRECTORY."/{$image}");
-    }
-
-    private function author(Web $web): ?Person
-    {
-        return $web->author === '' ? null : $this->schemas->person()->name($web->author);
     }
 
     /**
@@ -276,38 +244,6 @@ class HeadTags
         }
 
         return $ancestors;
-    }
-
-    /**
-     * @param  list<Page>  $ancestors
-     */
-    private function breadcrumbs(Web $web, array $ancestors, string $name, Url $url): Breadcrumbs
-    {
-        $breadcrumbs = $this->schemas->breadcrumbs()->item($web->title ?: 'Home', "{$web->url}/");
-
-        foreach ($ancestors as $ancestor) {
-            $breadcrumbs->item($ancestor->title, "{$web->url->append($ancestor->path)}/");
-        }
-
-        return $breadcrumbs->item($name !== '' ? $name : (string) $url, "{$url}/");
-    }
-
-    /**
-     * @template TSchema of SchemaObject
-     *
-     * @param  TSchema  $schema
-     * @param  array<string, mixed>  $properties
-     * @return TSchema
-     */
-    private function filled(SchemaObject $schema, array $properties): SchemaObject
-    {
-        foreach ($properties as $property => $value) {
-            if ($value !== null && $value !== '') {
-                $schema->set($property, $value instanceof Url ? "{$value}" : $value);
-            }
-        }
-
-        return $schema;
     }
 
     /**

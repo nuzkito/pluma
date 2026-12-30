@@ -3,14 +3,14 @@
 namespace App\Domain\Editor\Type;
 
 use App\Domain\Editor\Page\PageRepository;
-use App\Domain\Generator\SiteGenerator;
+use App\Domain\Editor\Page\SiteSynchronizer;
 
 class DeleteType
 {
     public function __construct(
         private TypeRepository $repository,
         private PageRepository $pages,
-        private SiteGenerator $siteGenerator,
+        private SiteSynchronizer $site,
     ) {}
 
     public function __invoke(string $id): void
@@ -30,14 +30,8 @@ class DeleteType
 
         $this->repository->delete($type);
 
-        if ($typedPages->isEmpty()) {
-            return;
+        if ($typedPages->isNotEmpty()) {
+            $this->site->refreshAll($typedPages);
         }
-
-        foreach ($typedPages->filter->isPublished() as $page) {
-            $this->siteGenerator->generatePage((string) $page->path);
-        }
-
-        $this->siteGenerator->regenerateIndex();
     }
 }

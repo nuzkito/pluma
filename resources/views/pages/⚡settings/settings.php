@@ -10,6 +10,7 @@ use App\Domain\Settings\UpdateSetting;
 use App\Domain\Settings\UploadSettingImage;
 use Flux\Flux;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\In;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -19,6 +20,8 @@ use Livewire\WithFileUploads;
 new class extends Component
 {
     use WithFileUploads;
+
+    private const array DEFAULT_IMAGE_RULES = ['nullable', 'image', 'max:12288'];
 
     private const string HIGHLIGHT_PREVIEW_CODE = <<<'PHP'
         // Publish the page and regenerate the site
@@ -56,28 +59,24 @@ new class extends Component
     public function mount(): void
     {
         foreach (SettingsSchema::definitions() as $definition) {
-            if ($definition->type === SettingType::Image) {
-                data_set($this->images, $definition->key, (string) config("pluma.{$definition->key}"));
+            if ($definition->isImage()) {
+                data_set($this->images, $definition->key, (string) $definition->currentValue());
                 data_set($this->newImages, $definition->key, null);
 
                 continue;
             }
 
-            data_set($this->values, $definition->key, $definition->type->forForm(config("pluma.{$definition->key}")));
+            data_set($this->values, $definition->key, $definition->type->forForm($definition->currentValue()));
         }
 
-        foreach (SettingsSchema::ofType(SettingType::PageType) as $definition) {
-            if (! array_key_exists((string) data_get($this->values, $definition->key), $this->typeOptions)) {
-                data_set($this->values, $definition->key, '');
-            }
-        }
+        $this->clearMissingPageTypes();
     }
 
     public function updatedValues(mixed $value, ?string $key, UpdateSetting $updateSetting): void
     {
         $definition = SettingsSchema::find((string) $key);
 
-        if ($definition === null || $definition->type === SettingType::Image) {
+        if ($definition === null || $definition->isImage()) {
             return;
         }
 
@@ -119,33 +118,21 @@ new class extends Component
     }
 
     /**
-     * @return array<string, array<int, string>>
+     * @return array<string, list<string|In>>
      */
     protected function rules(): array
     {
         $rules = [];
 
         foreach (SettingsSchema::definitions() as $definition) {
-            if ($definition->type === SettingType::Image) {
-                $rules["newImages.{$definition->key}"] = $definition->rules !== []
-                    ? $definition->rules
-                    : ['nullable', 'image', 'max:12288'];
-
-                continue;
-            }
-
-            if ($definition->type === SettingType::PageType) {
-                $rules["values.{$definition->key}"] = ['nullable', Rule::in(array_keys($this->typeOptions))];
-
-                continue;
-            }
-
-            if ($definition->rules !== []) {
-                $rules["values.{$definition->key}"] = $definition->rules;
-            }
+            $rules[$this->modelFor($definition)] = match ($definition->type) {
+                SettingType::Image => $definition->rules ?: self::DEFAULT_IMAGE_RULES,
+                SettingType::PageType => ['nullable', Rule::in(array_keys($this->typeOptions))],
+                default => $definition->rules,
+            };
         }
 
-        return $rules;
+        return array_filter($rules);
     }
 
     /**
@@ -156,9 +143,7 @@ new class extends Component
         $attributes = [];
 
         foreach (SettingsSchema::definitions() as $definition) {
-            $property = $definition->type === SettingType::Image ? 'newImages' : 'values';
-
-            $attributes["$property.{$definition->key}"] = strtolower($definition->label);
+            $attributes[$this->modelFor($definition)] = strtolower($definition->label);
         }
 
         return $attributes;
@@ -192,5 +177,25 @@ new class extends Component
     public function groups(): array
     {
         return SettingsSchema::grouped();
+    }
+
+    /**
+     * The property that the form input of a setting is bound to.
+     */
+    protected function modelFor(SettingDefinition $definition): string
+    {
+        return ($definition->isImage() ? 'newImages' : 'values').".{$definition->key}";
+    }
+
+    /**
+     * Leave the settings that name a type that no longer exists without one.
+     */
+    private function clearMissingPageTypes(): void
+    {
+        foreach (SettingsSchema::ofType(SettingType::PageType) as $definition) {
+            if (! array_key_exists((string) data_get($this->values, $definition->key), $this->typeOptions)) {
+                data_set($this->values, $definition->key, '');
+            }
+        }
     }
 };

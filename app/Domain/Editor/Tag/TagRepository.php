@@ -3,13 +3,11 @@
 namespace App\Domain\Editor\Tag;
 
 use App\Domain\Editor\Page\Markdown;
+use App\Domain\FrontMatterDocument;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use League\CommonMark\Extension\FrontMatter\Data\SymfonyYamlFrontMatterParser;
-use League\CommonMark\Extension\FrontMatter\FrontMatterParser;
-use Symfony\Component\Yaml\Yaml;
 
 class TagRepository
 {
@@ -86,9 +84,9 @@ class TagRepository
     {
         $this->disk->makeDirectory(self::DIRECTORY_WHERE_TAGS_ARE_STORED);
 
-        $yaml = Yaml::dump($this->mapper->toFrontMatter($tag));
+        $document = new FrontMatterDocument($this->mapper->toFrontMatter($tag), (string) $tag->content);
 
-        $this->disk->put(self::DIRECTORY_WHERE_TAGS_ARE_STORED."/{$tag->filename()}", "---\n$yaml---\n\n{$tag->content}");
+        $this->disk->put(self::DIRECTORY_WHERE_TAGS_ARE_STORED."/{$tag->filename()}", (string) $document);
     }
 
     public function delete(Tag $tag): void
@@ -99,11 +97,9 @@ class TagRepository
 
     private function fromFile(string $filePath): Tag
     {
-        $parser = new FrontMatterParser(new SymfonyYamlFrontMatterParser);
-        $parsed = $parser->parse($this->disk->get($filePath));
-        $metadata = $parsed->getFrontMatter();
+        $document = FrontMatterDocument::parse($this->disk->get($filePath));
         $id = basename($filePath, '.md');
 
-        return $this->mapper->fromFrontMatter($id, $metadata, new Markdown($parsed->getContent()));
+        return $this->mapper->fromFrontMatter($id, $document->metadata, new Markdown($document->content));
     }
 }

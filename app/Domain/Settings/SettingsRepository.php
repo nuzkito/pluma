@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Storage;
 
 class SettingsRepository
 {
-    private const string FILE = 'pluma-settings.json';
+    public const string FILE = 'pluma-settings.json';
 
     private Filesystem $disk;
 

@@ -19,11 +19,13 @@ class RemoveSettingImage
      */
     public function __invoke(string $key): bool
     {
-        if (! $this->isImageSetting($key)) {
+        $definition = SettingsSchema::find($key);
+
+        if (! $definition?->isImage()) {
             return false;
         }
 
-        $image = $this->currentImage($key);
+        $image = (string) $definition->currentValue();
 
         if ($image !== '') {
             $this->assets->delete($image);
@@ -35,15 +37,5 @@ class RemoveSettingImage
         $this->siteGenerator->regenerateIndex();
 
         return true;
-    }
-
-    private function isImageSetting(string $key): bool
-    {
-        return SettingsSchema::find($key)?->type === SettingType::Image;
-    }
-
-    private function currentImage(string $key): string
-    {
-        return (string) config('pluma.'.$key);
     }
 }

@@ -12,20 +12,18 @@ class SiteConfigLoader
 
     public function load(): void
     {
-        if (! $this->disk->exists('pluma-settings.json')) {
+        if (! $this->disk->exists(SettingsRepository::FILE)) {
             return;
         }
 
-        $settings = json_decode($this->disk->get('pluma-settings.json'), true) ?? [];
+        $settings = json_decode($this->disk->get(SettingsRepository::FILE), true) ?? [];
 
         foreach (SettingsSchema::definitions() as $definition) {
             $value = data_get($settings, $definition->key);
 
-            if ($value === null) {
-                continue;
+            if ($value !== null) {
+                config([$definition->configKey() => $definition->type->cast($value)]);
             }
-
-            config(['pluma.'.$definition->key => $definition->type->cast($value)]);
         }
     }
 }

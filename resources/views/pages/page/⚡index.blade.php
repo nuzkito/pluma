@@ -1,11 +1,11 @@
 <?php
 
 use App\Domain\Editor\Page\DeleteDirectory;
+use App\Domain\Editor\Page\Directory;
 use App\Domain\Editor\Page\DirectoryRepository;
 use App\Domain\Editor\Page\PageRepository;
 use App\Domain\Editor\Tag\TagRepository;
 use App\Domain\Editor\Type\TypeRepository;
-use Illuminate\Support\Str;
 use Livewire\Component;
 
 new class extends Component {
@@ -23,7 +23,7 @@ new class extends Component {
         }
 
         return redirect()->route('pages.index', [
-            'directory' => Str::contains($this->directory, '/') ? Str::beforeLast($this->directory, '/') : '',
+            'directory' => Directory::containing($this->directory)->path,
         ]);
     }
 

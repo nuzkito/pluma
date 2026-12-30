@@ -2,13 +2,12 @@
 
 namespace App\Domain\Generator\Tag;
 
+use App\Domain\FrontMatterDocument;
 use App\Domain\Generator\Page\Markdown;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use League\CommonMark\Extension\FrontMatter\Data\SymfonyYamlFrontMatterParser;
-use League\CommonMark\Extension\FrontMatter\FrontMatterParser;
 
 class TagRepository
 {
@@ -50,16 +49,15 @@ class TagRepository
 
     private function fromFile(string $filePath): Tag
     {
-        $parser = new FrontMatterParser(new SymfonyYamlFrontMatterParser);
-        $parsed = $parser->parse($this->disk->get($filePath));
-        $metadata = $parsed->getFrontMatter();
+        $document = FrontMatterDocument::parse($this->disk->get($filePath));
+        $metadata = $document->metadata;
         $id = basename($filePath, '.md');
 
         return new Tag(
             id: $id,
             name: $metadata['name'] ?? $id,
             slug: $metadata['slug'] ?? $id,
-            content: new Markdown($parsed->getContent()),
+            content: new Markdown($document->content),
             cover_image: $metadata['cover_image'] ?? null,
         );
     }

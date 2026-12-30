@@ -5,8 +5,9 @@ use App\Domain\Editor\Asset\DeleteAsset;
 use App\Domain\Editor\Asset\UploadAsset;
 use App\Domain\Editor\Page\AddPageTag;
 use App\Domain\Editor\Page\ChangePageCoverImage;
-use App\Domain\Editor\Page\Page;
 use App\Domain\Editor\Page\DeletePage;
+use App\Domain\Editor\Page\Directory;
+use App\Domain\Editor\Page\Page;
 use App\Domain\Editor\Page\PageRepository;
 use App\Domain\Editor\Page\PublishPage;
 use App\Domain\Editor\Page\RemovePageTag;
@@ -21,8 +22,8 @@ use App\Domain\Editor\Page\UpdatePageType;
 use App\Domain\Editor\Tag\Tag;
 use App\Domain\Editor\Tag\TagRepository;
 use App\Domain\Editor\Type\TypeRepository;
+use Carbon\Carbon;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Validate;
@@ -32,6 +33,8 @@ use Livewire\WithFileUploads;
 new class extends Component
 {
     use WithFileUploads;
+
+    private const string DATETIME_INPUT_FORMAT = 'Y-m-d\TH:i';
 
     #[Validate('required|string|max:255')]
     public string $title;
@@ -78,8 +81,8 @@ new class extends Component
         $this->content = (string) $page->content;
         $this->type = $this->typeName($page);
         $this->rss = $page->rss;
-        $this->published_at = $page->published_at?->format('Y-m-d\TH:i');
-        $this->revised_at = $page->revised_at?->format('Y-m-d\TH:i');
+        $this->published_at = $this->toInputDate($page->published_at);
+        $this->revised_at = $this->toInputDate($page->revised_at);
         $this->tags = $page->tags;
         $this->cover_image = $page->cover_image;
         $this->assets = $assetRepo->all($page->path);
@@ -115,7 +118,7 @@ new class extends Component
         return app(TypeRepository::class)->all()->pluck('name')->all();
     }
 
-    public function render(PageRepository $repository, AssetRepository $assetRepo)
+    public function render(PageRepository $repository)
     {
         return $this->view([
             'page' => $repository->findByPath($this->oldPath),
@@ -130,9 +133,9 @@ new class extends Component
 
         $result->match(
             ok: function (Page $page) {
-                $this->oldPath = $page->path->__toString();
-                $this->path = $page->path->__toString();
-                $this->dispatch('url-changed', $page->path->__toString());
+                $this->oldPath = (string) $page->path;
+                $this->path = (string) $page->path;
+                $this->dispatch('url-changed', (string) $page->path);
             },
             error: fn (string $error) => $this->addError('title', $error),
         );
@@ -157,7 +160,7 @@ new class extends Component
     {
         $page = $action->__invoke($this->oldPath, $value);
 
-        $this->revised_at = $page->revised_at?->format('Y-m-d\TH:i');
+        $this->revised_at = $this->toInputDate($page->revised_at);
     }
 
     public function updatedType(UpdatePageType $action, ?string $value)
@@ -178,14 +181,14 @@ new class extends Component
     {
         $page = $action->__invoke($this->oldPath, $value);
 
-        $this->published_at = $page->published_at?->format('Y-m-d\TH:i');
+        $this->published_at = $this->toInputDate($page->published_at);
     }
 
     public function updatedRevisedAt(UpdatePageRevisedAt $action, ?string $value)
     {
         $page = $action->__invoke($this->oldPath, $value);
 
-        $this->revised_at = $page->revised_at?->format('Y-m-d\TH:i');
+        $this->revised_at = $this->toInputDate($page->revised_at);
     }
 
     public function addTag(AddPageTag $addTagAction, string $tag)
@@ -210,7 +213,7 @@ new class extends Component
     {
         $page = $publishPage->__invoke($this->oldPath);
 
-        $this->published_at = $page->published_at->format('Y-m-d\TH:i');
+        $this->published_at = $this->toInputDate($page->published_at);
     }
 
     public function unpublish(UnpublishPage $unpublishPage)
@@ -223,7 +226,7 @@ new class extends Component
         $deletePage->__invoke($this->oldPath);
 
         return redirect()->route('pages.index', [
-            'directory' => Str::contains($this->oldPath, '/') ? Str::beforeLast($this->oldPath, '/') : '',
+            'directory' => Directory::containing($this->oldPath)->path,
         ]);
     }
 
@@ -256,6 +259,11 @@ new class extends Component
         $page = $changePageCoverImage->__invoke($this->oldPath, $filename);
 
         $this->cover_image = $page->cover_image;
+    }
+
+    private function toInputDate(?Carbon $date): ?string
+    {
+        return $date?->format(self::DATETIME_INPUT_FORMAT);
     }
 
     private function typeName(Page $page): ?string

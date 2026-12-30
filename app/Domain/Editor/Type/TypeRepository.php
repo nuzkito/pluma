@@ -2,13 +2,11 @@
 
 namespace App\Domain\Editor\Type;
 
+use App\Domain\FrontMatterDocument;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use League\CommonMark\Extension\FrontMatter\Data\SymfonyYamlFrontMatterParser;
-use League\CommonMark\Extension\FrontMatter\FrontMatterParser;
-use Symfony\Component\Yaml\Yaml;
 
 class TypeRepository
 {
@@ -78,9 +76,9 @@ class TypeRepository
     {
         $this->disk->makeDirectory(self::DIRECTORY_WHERE_TYPES_ARE_STORED);
 
-        $yaml = Yaml::dump(['name' => $type->name]);
+        $document = new FrontMatterDocument(['name' => $type->name]);
 
-        $this->disk->put(self::DIRECTORY_WHERE_TYPES_ARE_STORED."/{$type->filename()}", "---\n$yaml---\n");
+        $this->disk->put(self::DIRECTORY_WHERE_TYPES_ARE_STORED."/{$type->filename()}", (string) $document);
     }
 
     public function delete(Type $type): void
@@ -90,13 +88,12 @@ class TypeRepository
 
     private function fromFile(string $filePath): Type
     {
-        $parser = new FrontMatterParser(new SymfonyYamlFrontMatterParser);
-        $metadata = $parser->parse($this->disk->get($filePath))->getFrontMatter();
+        $document = FrontMatterDocument::parse($this->disk->get($filePath));
         $id = basename($filePath, '.md');
 
         return new Type(
             id: $id,
-            name: $metadata['name'] ?? $id,
+            name: $document->metadata['name'] ?? $id,
         );
     }
 }

@@ -17,8 +17,51 @@ class SettingsSchema
      */
     public static function definitions(): array
     {
-        $highlightThemes = self::highlightThemes();
+        return [
+            ...self::generalDefinitions(),
+            ...self::metadataDefinitions(),
+            ...self::tagDefinitions(),
+            ...self::typeDefinitions(),
+            ...self::rssDefinitions(),
+            ...self::embeddingDefinitions(),
+            ...self::htmlDefinitions(),
+            ...self::highlightDefinitions(),
+        ];
+    }
 
+    public static function find(string $key): ?SettingDefinition
+    {
+        return collect(self::definitions())
+            ->first(fn (SettingDefinition $definition): bool => $definition->key === $key);
+    }
+
+    /**
+     * @return list<SettingDefinition>
+     */
+    public static function ofType(SettingType $type): array
+    {
+        return collect(self::definitions())
+            ->filter(fn (SettingDefinition $definition): bool => $definition->type === $type)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Definitions keyed by their group label, preserving declaration order.
+     *
+     * @return array<string, list<SettingDefinition>>
+     */
+    public static function grouped(): array
+    {
+        return collect(self::definitions())
+            ->groupBy(fn (SettingDefinition $definition): string => $definition->group)
+            ->map(fn (Collection $definitions): array => $definitions->values()->all())
+            ->all();
+    }
+
+    /** @return list<SettingDefinition> */
+    private static function generalDefinitions(): array
+    {
         return [
             new SettingDefinition(
                 key: 'editor_url',
@@ -67,7 +110,13 @@ class SettingsSchema
                 group: 'General',
                 rules: ['required', 'regex:/^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$/'],
             ),
+        ];
+    }
 
+    /** @return list<SettingDefinition> */
+    private static function metadataDefinitions(): array
+    {
+        return [
             new SettingDefinition(
                 key: 'author',
                 label: 'Author',
@@ -108,7 +157,13 @@ class SettingsSchema
                 group: 'Metadata',
                 rules: ['nullable', 'regex:/^@?\\w{1,15}$/'],
             ),
+        ];
+    }
 
+    /** @return list<SettingDefinition> */
+    private static function tagDefinitions(): array
+    {
+        return [
             new SettingDefinition(
                 key: 'tags.create_pages',
                 label: 'Create tag pages',
@@ -124,7 +179,13 @@ class SettingsSchema
                 group: 'Tags',
                 rules: ['required', 'string'],
             ),
+        ];
+    }
 
+    /** @return list<SettingDefinition> */
+    private static function typeDefinitions(): array
+    {
+        return [
             new SettingDefinition(
                 key: 'types.default',
                 label: 'Default type',
@@ -132,7 +193,13 @@ class SettingsSchema
                 type: SettingType::PageType,
                 group: 'Types',
             ),
+        ];
+    }
 
+    /** @return list<SettingDefinition> */
+    private static function rssDefinitions(): array
+    {
+        return [
             new SettingDefinition(
                 key: 'rss.enabled',
                 label: 'Enable RSS feed',
@@ -140,7 +207,13 @@ class SettingsSchema
                 type: SettingType::Boolean,
                 group: 'RSS',
             ),
+        ];
+    }
 
+    /** @return list<SettingDefinition> */
+    private static function embeddingDefinitions(): array
+    {
+        return [
             new SettingDefinition(
                 key: 'embedding.enabled',
                 label: 'Enable embedded content',
@@ -155,7 +228,13 @@ class SettingsSchema
                 type: SettingType::List,
                 group: 'Embedding',
             ),
+        ];
+    }
 
+    /** @return list<SettingDefinition> */
+    private static function htmlDefinitions(): array
+    {
+        return [
             new SettingDefinition(
                 key: 'html.allow_style_tags',
                 label: 'Allow style tags',
@@ -163,7 +242,6 @@ class SettingsSchema
                 type: SettingType::Boolean,
                 group: 'HTML',
             ),
-
             new SettingDefinition(
                 key: 'html.allow_iframes',
                 label: 'Allow iframes',
@@ -171,7 +249,6 @@ class SettingsSchema
                 type: SettingType::Boolean,
                 group: 'HTML',
             ),
-
             new SettingDefinition(
                 key: 'html.allow_script_tags',
                 label: 'Allow script tags',
@@ -179,7 +256,15 @@ class SettingsSchema
                 type: SettingType::Boolean,
                 group: 'HTML',
             ),
+        ];
+    }
 
+    /** @return list<SettingDefinition> */
+    private static function highlightDefinitions(): array
+    {
+        $highlightThemes = self::highlightThemes();
+
+        return [
             new SettingDefinition(
                 key: 'highlight.theme',
                 label: 'Theme',
@@ -190,36 +275,6 @@ class SettingsSchema
                 options: $highlightThemes,
             ),
         ];
-    }
-
-    public static function find(string $key): ?SettingDefinition
-    {
-        return collect(self::definitions())
-            ->first(fn (SettingDefinition $definition): bool => $definition->key === $key);
-    }
-
-    /**
-     * @return list<SettingDefinition>
-     */
-    public static function ofType(SettingType $type): array
-    {
-        return collect(self::definitions())
-            ->filter(fn (SettingDefinition $definition): bool => $definition->type === $type)
-            ->values()
-            ->all();
-    }
-
-    /**
-     * Definitions keyed by their group label, preserving declaration order.
-     *
-     * @return array<string, list<SettingDefinition>>
-     */
-    public static function grouped(): array
-    {
-        return collect(self::definitions())
-            ->groupBy(fn (SettingDefinition $definition): string => $definition->group)
-            ->map(fn (Collection $definitions): array => $definitions->values()->all())
-            ->all();
     }
 
     /** @return array<string, string> */

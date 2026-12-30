@@ -1,74 +1,65 @@
-/**
- * Turn the #content textarea of a Livewire component into a Markdown editor
- * bound to its `content` property, and let files be dropped on it and on the
- * #asset-drop-zone to upload them through the #asset-input. Relative links to
- * assets are resolved against the URL that `assetsUrl` returns.
- */
-window.mountMarkdownEditor = ($wire, { assetsUrl }) => {
-    const easymde = new EasyMDE({
-        element: $wire.$el.querySelector('#content'),
-        initialValue: $wire.content,
-        spellChecker: false,
-        status: false,
-        sideBySideFullscreen: false,
-        toolbar: [
-            'bold', 'italic', 'strikethrough', '|',
-            'heading-1', 'heading-2', 'heading-3', '|',
-            'code', 'quote', 'unordered-list', 'ordered-list', 'check-list', '|',
-            'link', 'image', 'table', 'horizontal-rule', '|',
-            'side-by-side', 'guide',
-        ],
-        previewRender: (plainText) => {
-            const baseUrl = assetsUrl()
+const TOOLBAR = [
+    'bold', 'italic', 'strikethrough', '|',
+    'heading-1', 'heading-2', 'heading-3', '|',
+    'code', 'quote', 'unordered-list', 'ordered-list', 'check-list', '|',
+    'link', 'image', 'table', 'horizontal-rule', '|',
+    'side-by-side', 'guide',
+]
 
-            const container = document.createElement('div')
-            container.innerHTML = easymde.markdown(plainText)
+const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp']
+const VIDEO_EXTENSIONS = ['mp4', 'webm', 'ogg']
+const AUDIO_EXTENSIONS = ['mp3', 'wav', 'flac']
 
-            container.querySelectorAll('img, video, audio, source').forEach((el) => {
-                const src = el.getAttribute('src')
-                if (src && !src.startsWith('/') && !src.startsWith('http://') && !src.startsWith('https://')) {
-                    el.setAttribute('src', baseUrl + encodeURIComponent(src))
-                }
-            });
+const NON_ASSET_SOURCE_PREFIXES = ['/', 'http://', 'https://']
+const NON_ASSET_LINK_PREFIXES = [...NON_ASSET_SOURCE_PREFIXES, '#', 'mailto:']
 
-            container.querySelectorAll('a').forEach((el) => {
-                const href = el.getAttribute('href')
-                if (href && !href.startsWith('/') && !href.startsWith('http://') && !href.startsWith('https://') && !href.startsWith('#') && !href.startsWith('mailto:')) {
-                    el.setAttribute('href', baseUrl + encodeURIComponent(href))
-                }
-            });
+const assetMarkdown = (filename) => {
+    const extension = filename.split('.').pop().toLowerCase()
+    const encoded = encodeURIComponent(filename)
 
-            return container.innerHTML
-        },
-    });
-
-    easymde.codemirror.on('change', () => {
-        $wire.set('content', easymde.value())
-    });
-
-    const assetMarkdown = (filename) => {
-        const extension = filename.split('.').pop().toLowerCase()
-        const encoded = encodeURIComponent(filename)
-
-        if (['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp'].includes(extension)) {
-            return `![${filename}](${encoded})`
-        }
-
-        if (['mp4', 'webm', 'ogg'].includes(extension)) {
-            return `<video src="${encoded}" controls></video>`
-        }
-
-        if (['mp3', 'wav', 'flac'].includes(extension)) {
-            return `<audio src="${encoded}" controls></audio>`
-        }
-
-        return `[${filename}](${encoded})`
+    if (IMAGE_EXTENSIONS.includes(extension)) {
+        return `![${filename}](${encoded})`
     }
 
-    window.insertAsset = (filename) => {
-        easymde.codemirror.replaceRange(assetMarkdown(filename), easymde.codemirror.getCursor())
-    };
+    if (VIDEO_EXTENSIONS.includes(extension)) {
+        return `<video src="${encoded}" controls></video>`
+    }
 
+    if (AUDIO_EXTENSIONS.includes(extension)) {
+        return `<audio src="${encoded}" controls></audio>`
+    }
+
+    return `[${filename}](${encoded})`
+}
+
+/**
+ * Point an attribute of the matching elements to the assets URL, unless its value
+ * starts with one of the prefixes of the URLs that don't name an asset.
+ */
+const resolveAssetUrls = (container, selector, attribute, ignoredPrefixes, baseUrl) => {
+    container.querySelectorAll(selector).forEach((el) => {
+        const url = el.getAttribute(attribute)
+
+        if (url && ! ignoredPrefixes.some((prefix) => url.startsWith(prefix))) {
+            el.setAttribute(attribute, baseUrl + encodeURIComponent(url))
+        }
+    })
+}
+
+const renderPreview = (html, baseUrl) => {
+    const container = document.createElement('div')
+    container.innerHTML = html
+
+    resolveAssetUrls(container, 'img, video, audio, source', 'src', NON_ASSET_SOURCE_PREFIXES, baseUrl)
+    resolveAssetUrls(container, 'a', 'href', NON_ASSET_LINK_PREFIXES, baseUrl)
+
+    return container.innerHTML
+}
+
+/**
+ * Let files be dropped on the assets section and on the editor of a component.
+ */
+const enableAssetDrop = ($wire, easymde) => {
     const dragListeners = new AbortController()
 
     let dragDepth = 0
@@ -215,4 +206,32 @@ window.mountMarkdownEditor = ($wire, { assetsUrl }) => {
 
         uploadDroppedAssets(event.dataTransfer.files)
     });
+}
+
+/**
+ * Turn the #content textarea of a Livewire component into a Markdown editor
+ * bound to its `content` property, and let files be dropped on it and on the
+ * #asset-drop-zone to upload them through the #asset-input. Relative links to
+ * assets are resolved against the URL that `assetsUrl` returns.
+ */
+window.mountMarkdownEditor = ($wire, { assetsUrl }) => {
+    const easymde = new EasyMDE({
+        element: $wire.$el.querySelector('#content'),
+        initialValue: $wire.content,
+        spellChecker: false,
+        status: false,
+        sideBySideFullscreen: false,
+        toolbar: TOOLBAR,
+        previewRender: (plainText) => renderPreview(easymde.markdown(plainText), assetsUrl()),
+    })
+
+    easymde.codemirror.on('change', () => {
+        $wire.set('content', easymde.value())
+    })
+
+    window.insertAsset = (filename) => {
+        easymde.codemirror.replaceRange(assetMarkdown(filename), easymde.codemirror.getCursor())
+    }
+
+    enableAssetDrop($wire, easymde)
 }

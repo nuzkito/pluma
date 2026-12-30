@@ -11,12 +11,17 @@ use App\Domain\Settings\SettingType;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\Factory;
 use Illuminate\View\FileViewFinder;
 
 class SiteGenerator
 {
     private const string SITE_DIRECTORY = 'site';
+
+    private const string RESOURCES_DIRECTORY = 'resources';
+
+    private const string FEED_FILE = 'feed.xml';
 
     public const string ASSETS_DIRECTORY = 'assets';
 
@@ -50,15 +55,13 @@ class SiteGenerator
             }
         }
 
-        if ($pages->contains(fn ($page) => $page->rss)) {
-            $this->generateRss($pages->filter(fn ($page) => $page->rss));
+        $rssPages = $this->rssPages($pages);
+
+        if ($rssPages->isNotEmpty()) {
+            $this->generateRss($rssPages);
         }
 
-        foreach ($this->disk->allFiles('resources') as $file) {
-            $destination = self::SITE_DIRECTORY.'/'.substr($file, strlen('resources/'));
-            $this->disk->copy($file, $destination);
-        }
-
+        $this->copyResources();
         $this->copySiteImages();
     }
 
@@ -111,25 +114,19 @@ class SiteGenerator
     {
         $this->prepare();
 
-        $pagePath = self::SITE_DIRECTORY."/{$page->path}";
-
-        $this->disk->makeDirectory($pagePath);
-
         $web = $this->web();
         $this->headTags->forPage($web, $page, $publishedPages);
 
-        $html = $this->renderView('page', [
+        $this->writeView('page', "{$page->path}/index.html", [
             'web' => $web,
             'page' => $page,
             'pages' => $publishedPages,
         ]);
 
-        $this->disk->put("$pagePath/index.html", $html);
-
-        $this->copyPageAssets((string) $page->path, $pagePath);
+        $this->copyAssets((string) $page->path, (string) $page->path);
     }
 
-    private function copyPageAssets(string $path, string $destination): void
+    private function copyAssets(string $path, string $destination): void
     {
         $assetsPath = self::ASSETS_DIRECTORY."/$path";
 
@@ -138,8 +135,7 @@ class SiteGenerator
         }
 
         foreach ($this->disk->files($assetsPath) as $file) {
-            $filename = basename($file);
-            $this->assetProcessor->copy($file, "$destination/$filename");
+            $this->assetProcessor->copy($file, $this->sitePath($destination.'/'.basename($file)));
         }
     }
 
@@ -154,22 +150,16 @@ class SiteGenerator
             ->filter(fn (Page $page) => $page->hasTag($tag->id))
             ->values();
 
-        $tagPath = self::SITE_DIRECTORY."/{$tag->path}";
-
-        $this->disk->makeDirectory($tagPath);
-
         $web = $this->web();
         $this->headTags->forTag($web, $tag, $publishedPages);
 
-        $html = $this->renderView('tag', [
+        $this->writeView('tag', "{$tag->path}/index.html", [
             'web' => $web,
             'tag' => $tag,
             'pages' => $posts,
         ]);
 
-        $this->disk->put("$tagPath/index.html", $html);
-
-        $this->copyPageAssets($tag->assetsPath(), $tagPath);
+        $this->copyAssets($tag->assetsPath(), (string) $tag->path);
     }
 
     /**
@@ -182,12 +172,10 @@ class SiteGenerator
         $web = $this->web();
         $this->headTags->forIndex($web, $pages);
 
-        $html = $this->renderView('index', [
+        $this->writeView('index', 'index.html', [
             'web' => $web,
             'pages' => $pages,
         ]);
-
-        $this->disk->put(self::SITE_DIRECTORY.'/index.html', $html);
     }
 
     /**
@@ -200,12 +188,10 @@ class SiteGenerator
         $web = $this->web();
         $this->headTags->forNotFound($web, $pages);
 
-        $html = $this->renderView('404', [
+        $this->writeView('404', '404.html', [
             'web' => $web,
             'pages' => $pages,
         ]);
-
-        $this->disk->put(self::SITE_DIRECTORY.'/404.html', $html);
     }
 
     /**
@@ -217,31 +203,33 @@ class SiteGenerator
             return;
         }
 
-        $xml = $this->renderView('feed', [
+        $this->writeView('feed', self::FEED_FILE, [
             'web' => $this->web(),
             'pages' => $pages,
         ]);
-
-        $this->disk->put(self::SITE_DIRECTORY.'/feed.xml', $xml);
     }
 
     public function regenerateIndex(): void
     {
         $pages = $this->pageRepository->published();
+
         $this->generateIndex($pages);
         $this->generate404($pages);
 
-        $rssPages = $pages->filter(fn ($page) => $page->rss);
-        if ($rssPages->isNotEmpty()) {
-            $this->generateRss($rssPages);
-        } else {
-            $this->disk->delete(self::SITE_DIRECTORY.'/feed.xml');
+        $rssPages = $this->rssPages($pages);
+
+        if ($rssPages->isEmpty()) {
+            $this->disk->delete($this->sitePath(self::FEED_FILE));
+
+            return;
         }
+
+        $this->generateRss($rssPages);
     }
 
     public function removePage(string $path): void
     {
-        $pagePath = self::SITE_DIRECTORY."/{$path}";
+        $pagePath = $this->sitePath($path);
 
         if ($this->disk->exists($pagePath)) {
             $this->disk->deleteDirectory($pagePath);
@@ -256,18 +244,18 @@ class SiteGenerator
             return;
         }
 
-        $this->assetProcessor->copy($source, self::SITE_DIRECTORY."/$path/$filename");
+        $this->assetProcessor->copy($source, $this->sitePath("$path/$filename"));
     }
 
     public function removePageFile(string $path, string $filename): void
     {
-        $this->disk->delete(self::SITE_DIRECTORY."/$path/$filename");
+        $this->disk->delete($this->sitePath("$path/$filename"));
     }
 
     public function copySiteImages(): void
     {
         foreach (SettingsSchema::ofType(SettingType::Image) as $definition) {
-            $this->copySiteFile((string) config('pluma.'.$definition->key));
+            $this->copySiteFile((string) $definition->currentValue());
         }
     }
 
@@ -285,12 +273,19 @@ class SiteGenerator
 
         $this->ensureSiteDirectory();
 
-        $this->assetProcessor->copy($source, self::SITE_DIRECTORY."/$filename");
+        $this->assetProcessor->copy($source, $this->sitePath($filename));
     }
 
     public function removeSiteFile(string $filename): void
     {
-        $this->disk->delete(self::SITE_DIRECTORY."/$filename");
+        $this->disk->delete($this->sitePath($filename));
+    }
+
+    private function copyResources(): void
+    {
+        foreach ($this->disk->allFiles(self::RESOURCES_DIRECTORY) as $file) {
+            $this->disk->copy($file, $this->sitePath(Str::after($file, self::RESOURCES_DIRECTORY.'/')));
+        }
     }
 
     private function prepare(): void
@@ -319,9 +314,23 @@ class SiteGenerator
     /**
      * @param  array<string, mixed>  $data
      */
-    private function renderView(string $view, array $data = []): string
+    private function writeView(string $view, string $destination, array $data): void
     {
-        return view($view, $data)->render();
+        $this->disk->put($this->sitePath($destination), view($view, $data)->render());
+    }
+
+    private function sitePath(string $path): string
+    {
+        return self::SITE_DIRECTORY."/$path";
+    }
+
+    /**
+     * @param  Collection<int, Page>  $pages
+     * @return Collection<int, Page>
+     */
+    private function rssPages(Collection $pages): Collection
+    {
+        return $pages->filter(fn (Page $page) => $page->rss);
     }
 
     private function web(): Web

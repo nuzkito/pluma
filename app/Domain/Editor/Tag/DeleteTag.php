@@ -3,6 +3,7 @@
 namespace App\Domain\Editor\Tag;
 
 use App\Domain\Editor\Page\PageRepository;
+use App\Domain\Editor\Page\SiteSynchronizer;
 use App\Domain\Generator\SiteGenerator;
 
 class DeleteTag
@@ -11,6 +12,7 @@ class DeleteTag
         private TagRepository $repository,
         private PageRepository $pages,
         private SiteGenerator $siteGenerator,
+        private SiteSynchronizer $site,
     ) {}
 
     public function __invoke(string $id): void
@@ -32,10 +34,6 @@ class DeleteTag
 
         $this->siteGenerator->removePage($tag->path);
 
-        foreach ($taggedPages->filter->isPublished() as $page) {
-            $this->siteGenerator->generatePage((string) $page->path);
-        }
-
-        $this->siteGenerator->regenerateIndex();
+        $this->site->refreshAll($taggedPages);
     }
 }

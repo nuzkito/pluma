@@ -3,6 +3,7 @@
 namespace App\Domain\Editor\Page;
 
 use App\Domain\Generator\SiteGenerator;
+use Illuminate\Support\Collection;
 
 /**
  * Reflects the changes an action makes to a page in the generated site.
@@ -26,6 +27,20 @@ class SiteSynchronizer
 
         foreach ($tags as $tag) {
             $this->generator->generateTagPage($tag);
+        }
+
+        $this->refreshIndex();
+    }
+
+    /**
+     * Regenerate the published ones among the given pages, then refresh the index.
+     *
+     * @param  Collection<int, Page>  $pages
+     */
+    public function refreshAll(Collection $pages): void
+    {
+        foreach ($pages->filter->isPublished() as $page) {
+            $this->generator->generatePage((string) $page->path);
         }
 
         $this->refreshIndex();

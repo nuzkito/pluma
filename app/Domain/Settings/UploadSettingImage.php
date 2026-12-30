@@ -20,11 +20,13 @@ class UploadSettingImage
      */
     public function __invoke(string $key, UploadedFile $file): ?string
     {
-        if (! $this->isImageSetting($key)) {
+        $definition = SettingsSchema::find($key);
+
+        if (! $definition?->isImage()) {
             return null;
         }
 
-        $previousImage = $this->currentImage($key);
+        $previousImage = (string) $definition->currentValue();
         $image = $this->assets->save($file);
 
         if ($previousImage !== '' && $previousImage !== $image) {
@@ -38,15 +40,5 @@ class UploadSettingImage
         $this->siteGenerator->regenerateIndex();
 
         return $image;
-    }
-
-    private function isImageSetting(string $key): bool
-    {
-        return SettingsSchema::find($key)?->type === SettingType::Image;
-    }
-
-    private function currentImage(string $key): string
-    {
-        return (string) config("pluma.$key");
     }
 }
