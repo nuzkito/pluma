@@ -3,9 +3,9 @@
 namespace App\Domain;
 
 /**
- * The page files that could not be read since the last time they were asked for.
+ * The files of pages and tags that could not be read since the last time they were asked for.
  */
-class SkippedPages
+class SkippedFiles
 {
     /** @var array<string, string> */
     private array $reasons = [];

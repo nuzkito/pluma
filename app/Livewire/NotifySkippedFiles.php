@@ -2,23 +2,23 @@
 
 namespace App\Livewire;
 
-use App\Domain\SkippedPages;
+use App\Domain\SkippedFiles;
 use Closure;
 use Flux\Flux;
 use Livewire\Component;
 use Livewire\ComponentHook;
 
 /**
- * Shows a toast in the editor when a request skips the file of a page.
+ * Shows a toast in the editor when a request skips the file of a page or a tag.
  *
- * Every action that regenerates the site reads all the pages again, so a file is
+ * Every action that regenerates the site reads all the files again, so a file is
  * only notified once until the user opens another screen of the editor.
  */
-class NotifySkippedPages extends ComponentHook
+class NotifySkippedFiles extends ComponentHook
 {
-    private const string NOTIFIED = 'skipped_pages.notified';
+    private const string NOTIFIED = 'skipped_files.notified';
 
-    private const string PENDING = 'skipped_pages.pending';
+    private const string PENDING = 'skipped_files.pending';
 
     private const int TOAST_DURATION_IN_MILLISECONDS = 10_000;
 
@@ -43,7 +43,7 @@ class NotifySkippedPages extends ComponentHook
                 return;
             }
 
-            $skipped = [...session()->pull(self::PENDING, []), ...app(SkippedPages::class)->pull()];
+            $skipped = [...session()->pull(self::PENDING, []), ...app(SkippedFiles::class)->pull()];
             $notified = session(self::NOTIFIED, []);
             $new = array_diff_assoc($skipped, $notified);
 
@@ -66,7 +66,7 @@ class NotifySkippedPages extends ComponentHook
             return;
         }
 
-        $skipped = app(SkippedPages::class)->pull();
+        $skipped = app(SkippedFiles::class)->pull();
 
         if ($skipped !== []) {
             session()->put(self::PENDING, $skipped);
@@ -81,8 +81,8 @@ class NotifySkippedPages extends ComponentHook
         $filePaths = array_keys($skipped);
 
         [$heading, $text] = count($skipped) === 1
-            ? ["Error in $filePaths[0]", "The page was skipped. {$skipped[$filePaths[0]]}"]
-            : ['Errors in '.count($skipped).' files', 'These pages were skipped: '.implode(', ', $filePaths)];
+            ? ["Error in $filePaths[0]", "The file was skipped. {$skipped[$filePaths[0]]}"]
+            : ['Errors in '.count($skipped).' files', 'These files were skipped: '.implode(', ', $filePaths)];
 
         Flux::toast($text, heading: $heading, duration: self::TOAST_DURATION_IN_MILLISECONDS, variant: 'danger');
     }

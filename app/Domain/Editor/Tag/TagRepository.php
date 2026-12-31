@@ -2,6 +2,7 @@
 
 namespace App\Domain\Editor\Tag;
 
+use App\Domain\DocumentReader;
 use App\Domain\Editor\Page\Markdown;
 use App\Domain\FrontMatterDocument;
 use App\Domain\PageDirectory;
@@ -17,8 +18,10 @@ class TagRepository
 
     private Filesystem $disk;
 
-    public function __construct(private readonly TagMapper $mapper = new TagMapper)
-    {
+    public function __construct(
+        private readonly TagMapper $mapper = new TagMapper,
+        private readonly DocumentReader $reader = new DocumentReader,
+    ) {
         $this->disk = Storage::disk('current');
     }
 
@@ -34,6 +37,7 @@ class TagRepository
         return collect($this->disk->files(self::DIRECTORY_WHERE_TAGS_ARE_STORED))
             ->filter(fn (string $file) => Str::of($file)->endsWith('.md'))
             ->map($this->fromFile(...))
+            ->filter()
             ->sortBy(fn (Tag $tag) => mb_strtolower($tag->name))
             ->values();
     }
@@ -74,7 +78,8 @@ class TagRepository
         $id = $base;
         $suffix = 2;
 
-        while ($tags->contains(fn (Tag $tag) => $tag->id === $id || $tag->slug === $id)) {
+        // The file may belong to a tag that is skipped because its metadata is invalid.
+        while ($this->disk->exists(self::DIRECTORY_WHERE_TAGS_ARE_STORED."/$id.md") || $tags->contains(fn (Tag $tag) => $tag->slug === $id)) {
             $id = "$base-$suffix";
             $suffix++;
         }
@@ -97,15 +102,15 @@ class TagRepository
         (new PageDirectory($this->disk, "assets/{$tag->assetsPath()}"))->delete();
     }
 
-    private function fromFile(string $filePath): Tag
+    private function fromFile(string $filePath): ?Tag
     {
-        $document = FrontMatterDocument::parse($this->disk->get($filePath));
-        $id = basename($filePath, '.md');
-        $metadata = $document->metadata;
+        return $this->reader->read($filePath, $this->disk->get($filePath), function (FrontMatterDocument $document) use ($filePath): Tag {
+            $metadata = $document->metadata;
 
-        // Tags written by hand may lack it, and the site is generated with them anyway.
-        $metadata['created_at'] ??= Carbon::createFromTimestamp($this->disk->lastModified($filePath))->toIso8601String();
+            // Tags written by hand may lack it, and the site is generated with them anyway.
+            $metadata['created_at'] ??= Carbon::createFromTimestamp($this->disk->lastModified($filePath))->toIso8601String();
 
-        return $this->mapper->fromFrontMatter($id, $metadata, new Markdown($document->content));
+            return $this->mapper->fromFrontMatter(basename($filePath, '.md'), $metadata, new Markdown($document->content));
+        });
     }
 }

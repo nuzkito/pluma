@@ -2,16 +2,16 @@
 
 namespace App\Providers;
 
+use App\Domain\DocumentReader;
 use App\Domain\Generator\AssetProcessor;
 use App\Domain\Generator\HeadTags;
 use App\Domain\Generator\Page\PageRepository;
 use App\Domain\Generator\Page\YoutubeNocookieEmbedAdapter;
 use App\Domain\Generator\SiteGenerator;
 use App\Domain\Generator\Tag\TagRepository;
-use App\Domain\PageFileReader;
 use App\Domain\Settings\SiteConfigLoader;
-use App\Domain\SkippedPages;
-use App\Livewire\NotifySkippedPages;
+use App\Domain\SkippedFiles;
+use App\Livewire\NotifySkippedFiles;
 use Embed\Embed;
 use Illuminate\Foundation\AliasLoader;
 use Illuminate\Support\Facades\Storage;
@@ -24,21 +24,21 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singletonIf(SkippedPages::class);
+        $this->app->singletonIf(SkippedFiles::class);
 
         // Bound because the container ignores unbound classes in parameters that have a default value.
-        $this->app->bindIf(PageFileReader::class);
+        $this->app->bindIf(DocumentReader::class);
 
-        Livewire::componentHook(NotifySkippedPages::class);
+        Livewire::componentHook(NotifySkippedFiles::class);
 
         $this->app->singletonIf(
             TagRepository::class,
-            fn () => new TagRepository,
+            fn () => new TagRepository(app(DocumentReader::class)),
         );
 
         $this->app->singletonIf(
             PageRepository::class,
-            fn () => new PageRepository(app(TagRepository::class), app(PageFileReader::class)),
+            fn () => new PageRepository(app(TagRepository::class), app(DocumentReader::class)),
         );
 
         $this->app->singletonIf(

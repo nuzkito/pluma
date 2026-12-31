@@ -73,9 +73,9 @@ While the server is running, the site is also regenerated when you add, change o
 
 The Markdown files and `pluma-settings.json` are not watched, so run `pluma generate` after changing them outside the editor. Regenerating the site does not remove the output of deleted files: empty the `site/` folder first to get rid of it.
 
-### Pages with errors
+### Files with errors
 
-Every page needs at least a `title`, a `path` and a `created_at` in its metadata. When a file in `pages/` lacks any of them, or its metadata cannot be read, Pluma skips that page and generates the rest of the site. The skipped file is shown as a warning in the terminal, or in a notification when it happens in the editor.
+Every page needs at least a `title`, a `path` and a `created_at` in its metadata. When a file in `pages/` lacks any of them, or its metadata cannot be read, Pluma skips that page and generates the rest of the site. The files in `tags/` do not need any metadata, but they are skipped too when it cannot be read. The skipped file is shown as a warning in the terminal, or in a notification when it happens in the editor.
 
 ## Templates
 

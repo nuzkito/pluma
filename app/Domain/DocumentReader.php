@@ -8,28 +8,27 @@ use League\CommonMark\Extension\FrontMatter\Exception\InvalidFrontMatterExceptio
 use TypeError;
 
 /**
- * Builds pages from their files, skipping the ones whose metadata is missing or invalid.
+ * Builds pages and tags from their files, skipping the ones whose metadata is missing or invalid.
  */
-class PageFileReader
+class DocumentReader
 {
-    private const array REQUIRED_METADATA = ['title', 'path', 'created_at'];
-
-    public function __construct(private SkippedPages $skippedPages = new SkippedPages) {}
+    public function __construct(private SkippedFiles $skippedFiles = new SkippedFiles) {}
 
     /**
-     * @template TPage
+     * @template TBuilt
      *
-     * @param  Closure(FrontMatterDocument): TPage  $buildPage
-     * @return TPage|null
+     * @param  Closure(FrontMatterDocument): TBuilt  $build
+     * @param  list<string>  $requiredMetadata
+     * @return TBuilt|null
      */
-    public function read(string $filePath, string $contents, Closure $buildPage): mixed
+    public function read(string $filePath, string $contents, Closure $build, array $requiredMetadata = []): mixed
     {
         try {
             $document = FrontMatterDocument::parse($contents);
-            $missing = array_filter(self::REQUIRED_METADATA, fn (string $key) => ! isset($document->metadata[$key]));
+            $missing = array_filter($requiredMetadata, fn (string $key) => ! isset($document->metadata[$key]));
 
             if ($missing === []) {
-                return $buildPage($document);
+                return $build($document);
             }
 
             $reason = 'Missing metadata: '.implode(', ', $missing).'.';
@@ -41,7 +40,7 @@ class PageFileReader
             $reason = 'Invalid metadata: a value has the wrong type.';
         }
 
-        $this->skippedPages->add($filePath, $reason);
+        $this->skippedFiles->add($filePath, $reason);
 
         return null;
     }

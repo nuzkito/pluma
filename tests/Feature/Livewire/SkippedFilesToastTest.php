@@ -14,7 +14,7 @@ test('opening the pages shows the valid ones and a toast with the file that has 
     Livewire::test('pages::page.index')
         ->assertSee('Valid Page')
         ->assertDispatched('toast-show', fn (string $event, array $params) => $params['slots'] === [
-            'text' => 'The page was skipped. Missing metadata: title, path, created_at.',
+            'text' => 'The file was skipped. Missing metadata: title, path, created_at.',
             'heading' => 'Error in pages/broken.md',
         ] && $params['dataset']['variant'] === 'danger');
 });
@@ -68,4 +68,25 @@ test('a new page does not overwrite a file with errors', function () {
         ->assertRedirectToRoute('pages.edit', 'draft-2');
 
     expect(disk()->get('pages/draft.md'))->toBe('# Just content');
+});
+
+test('a tag with invalid metadata does not break the editor and shows a toast', function (string $screen) {
+    aTag('Laravel');
+    aPage('Valid Page', 'valid-page', tags: ['laravel']);
+    disk()->put('tags/broken.md', "---\nname: [Broken\n---\n");
+
+    Livewire::test($screen)
+        ->assertSee('Laravel')
+        ->assertDispatched('toast-show', toastHeading('Error in tags/broken.md'));
+})->with(['pages::tag.index', 'pages::page.index']);
+
+test('a new tag does not overwrite a file with errors', function () {
+    aPage('Valid Page', 'valid-page');
+    disk()->put('tags/broken.md', "---\nname: [Broken\n---\n");
+
+    Livewire::test('pages::page.edit', ['path' => 'valid-page'])
+        ->call('addTag', 'Broken')
+        ->assertSet('tags', ['broken-2']);
+
+    expect(disk()->get('tags/broken.md'))->toBe("---\nname: [Broken\n---\n");
 });

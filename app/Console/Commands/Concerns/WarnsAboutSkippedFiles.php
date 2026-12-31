@@ -2,16 +2,16 @@
 
 namespace App\Console\Commands\Concerns;
 
-use App\Domain\SkippedPages;
+use App\Domain\SkippedFiles;
 
-trait WarnsAboutSkippedPages
+trait WarnsAboutSkippedFiles
 {
     /**
      * Warn on the error output, which `pluma:watch` shows even when the site is generated.
      */
-    private function warnAboutSkippedPages(): void
+    private function warnAboutSkippedFiles(): void
     {
-        foreach ($this->laravel->make(SkippedPages::class)->pull() as $filePath => $reason) {
+        foreach ($this->laravel->make(SkippedFiles::class)->pull() as $filePath => $reason) {
             $this->output->getErrorStyle()->writeln("<comment>Warning: skipped $filePath. $reason</comment>");
         }
     }
