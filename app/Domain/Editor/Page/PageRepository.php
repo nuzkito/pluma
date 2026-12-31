@@ -3,6 +3,7 @@
 namespace App\Domain\Editor\Page;
 
 use App\Domain\FrontMatterDocument;
+use App\Domain\PageDirectory;
 use Carbon\Carbon;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
@@ -113,7 +114,7 @@ class PageRepository
     public function delete(string $path): void
     {
         $this->disk->delete(self::BASE_DIRECTORY."/$path.md");
-        $this->disk->deleteDirectory("assets/$path");
+        (new PageDirectory($this->disk, "assets/$path"))->delete();
     }
 
     public function pathExists(string $path, ?string $excludePath = null): bool
@@ -188,6 +189,6 @@ class PageRepository
             $this->disk->move($file, "$newAssetsDir/$filename");
         }
 
-        $this->disk->deleteDirectory($oldAssetsDir);
+        (new PageDirectory($this->disk, $oldAssetsDir))->prune();
     }
 }

@@ -75,3 +75,27 @@ test('accepts nested paths with characters other than a slug', function () {
     expect(app(UpdatePagePath::class)('nested-path-test', 'blog/Mi Página_2'))->toBeOk()
         ->and('pages/blog/Mi Página_2.md')->toExistOnDisk();
 });
+
+test('keeps the assets and the generated site of the nested pages', function (string $newPath) {
+    aPublishedPage('Blog', 'blog');
+    aPublishedPage('Post', 'blog/post');
+    disk()->put('assets/blog/cover.txt', 'blog');
+    disk()->put('assets/blog/post/photo.txt', 'post');
+
+    app(SiteGenerator::class)->generatePage('blog');
+    app(SiteGenerator::class)->generatePage('blog/post');
+
+    expect(app(UpdatePagePath::class)('blog', $newPath))->toBeOk()
+        ->and('assets/blog/cover.txt')->toBeMissingFromDisk()
+        ->and('site/blog/index.html')->toBeMissingFromDisk()
+        ->and('site/blog/cover.txt')->toBeMissingFromDisk()
+        ->and("assets/$newPath/cover.txt")->toExistOnDisk()
+        ->and("site/$newPath/index.html")->toExistOnDisk()
+        ->and("site/$newPath/cover.txt")->toExistOnDisk()
+        ->and('assets/blog/post/photo.txt')->toExistOnDisk()
+        ->and('site/blog/post/index.html')->toExistOnDisk()
+        ->and('site/blog/post/photo.txt')->toExistOnDisk();
+})->with([
+    'outside the old path' => 'news',
+    'nested under the old path' => 'blog/news',
+]);

@@ -6,6 +6,7 @@ use App\Domain\Generator\Page\Page;
 use App\Domain\Generator\Page\PageRepository;
 use App\Domain\Generator\Tag\Tag;
 use App\Domain\Generator\Tag\TagRepository;
+use App\Domain\PageDirectory;
 use App\Domain\Settings\SettingsSchema;
 use App\Domain\Settings\SettingType;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -227,13 +228,20 @@ class SiteGenerator
         $this->generateRss($rssPages);
     }
 
+    /**
+     * Remove the generated files of a page, keeping the pages nested under it.
+     */
     public function removePage(string $path): void
     {
-        $pagePath = $this->sitePath($path);
+        (new PageDirectory($this->disk, $this->sitePath($path)))->delete();
+    }
 
-        if ($this->disk->exists($pagePath)) {
-            $this->disk->deleteDirectory($pagePath);
-        }
+    /**
+     * Remove a directory of the generated site with everything in it.
+     */
+    public function removeDirectory(string $path): void
+    {
+        $this->disk->deleteDirectory($this->sitePath($path));
     }
 
     public function copyPageFile(string $path, string $filename): void
