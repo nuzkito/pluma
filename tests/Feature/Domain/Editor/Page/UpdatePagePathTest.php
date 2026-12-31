@@ -100,6 +100,21 @@ test('keeps the assets and the generated site of the nested pages', function (st
     'nested under the old path' => 'blog/news',
 ]);
 
+test('updates the link to a published page in the pages of its tags', function () {
+    config()->set('pluma.tags.create_pages', true);
+
+    aTag('Laravel');
+    aPublishedPage('Test Page', 'old-path', tags: ['laravel']);
+
+    app(SiteGenerator::class)->generateAll();
+
+    app(UpdatePagePath::class)('old-path', 'new-path');
+
+    expect(disk()->get('site/tags/laravel/index.html'))
+        ->toContain('new-path')
+        ->not->toContain('old-path');
+});
+
 test('returns Error and keeps the page when the new path is reserved for the tag pages', function (string $newPath) {
     aPage('Reserved Path Test', 'reserved-path-test');
 

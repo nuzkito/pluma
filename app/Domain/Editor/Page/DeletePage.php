@@ -16,7 +16,7 @@ class DeletePage
         $this->repository->delete($pagePath);
 
         if ($page->isPublished()) {
-            $this->site->withdraw($pagePath);
+            $this->site->withdraw($page);
         }
     }
 }

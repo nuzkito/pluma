@@ -28,7 +28,7 @@ class AddPageTag
 
         $this->repository->save($page);
 
-        $this->site->refresh($page, $tag->id);
+        $this->site->refresh($page);
 
         return $page;
     }

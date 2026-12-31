@@ -13,11 +13,13 @@ class SiteSynchronizer
     public function __construct(private SiteGenerator $generator) {}
 
     /**
-     * Regenerate a published page, the pages of the tags with the given ids, and the index.
+     * Regenerate a published page, the pages of its tags, and the index.
      *
      * Drafts are not part of the generated site, so nothing is written for them.
+     *
+     * @param  string  ...$removedTags  Ids of the tags the page no longer has, whose pages still list it.
      */
-    public function refresh(Page $page, string ...$tags): void
+    public function refresh(Page $page, string ...$removedTags): void
     {
         if (! $page->isPublished()) {
             return;
@@ -25,9 +27,7 @@ class SiteSynchronizer
 
         $this->generator->generatePage((string) $page->path);
 
-        foreach ($tags as $tag) {
-            $this->generator->generateTagPage($tag);
-        }
+        $this->refreshTags(...$page->tags, ...$removedTags);
 
         $this->refreshIndex();
     }
@@ -47,19 +47,17 @@ class SiteSynchronizer
     }
 
     /**
-     * Regenerate the page when it is published, remove it when it is not, then refresh the index.
+     * Regenerate the page when it is published, remove it when it is not, then refresh its tags and the index.
      */
     public function refreshOrWithdraw(Page $page): void
     {
         $page->isPublished()
-            ? $this->generator->generatePage((string) $page->path)
-            : $this->generator->removePage((string) $page->path);
-
-        $this->refreshIndex();
+            ? $this->refresh($page)
+            : $this->withdraw($page);
     }
 
     /**
-     * Move a published page away from its old path in the generated site, then refresh the index.
+     * Move a published page away from its old path in the generated site, then refresh its tags and the index.
      */
     public function move(Page $page, string $oldPath): void
     {
@@ -73,11 +71,13 @@ class SiteSynchronizer
     }
 
     /**
-     * Remove a page from the generated site and refresh the index.
+     * Remove a page from the generated site, then refresh the pages of its tags and the index.
      */
-    public function withdraw(string $path): void
+    public function withdraw(Page $page): void
     {
-        $this->generator->removePage($path);
+        $this->generator->removePage((string) $page->path);
+
+        $this->refreshTags(...$page->tags);
 
         $this->refreshIndex();
     }
@@ -88,5 +88,12 @@ class SiteSynchronizer
     public function refreshIndex(): void
     {
         $this->generator->regenerateIndex();
+    }
+
+    private function refreshTags(string ...$tags): void
+    {
+        foreach (array_unique($tags) as $tag) {
+            $this->generator->generateTagPage($tag);
+        }
     }
 }

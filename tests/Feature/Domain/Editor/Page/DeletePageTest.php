@@ -2,6 +2,7 @@
 
 use App\Domain\Editor\Page\DeletePage;
 use App\Domain\Editor\Page\PublishPage;
+use App\Domain\Generator\SiteGenerator;
 
 test('delete page removes it from repository', function () {
     $page = aPage('Test Page', 'test-page');
@@ -70,4 +71,19 @@ test('delete page keeps the assets and the generated site of its nested pages', 
         ->and('assets/blog/post/photo.txt')->toExistOnDisk()
         ->and('site/blog/post/index.html')->toExistOnDisk()
         ->and('site/blog/post/photo.txt')->toExistOnDisk();
+});
+
+test('delete page removes it from the pages of its tags', function () {
+    config()->set('pluma.tags.create_pages', true);
+
+    aTag('Laravel');
+    aPublishedPage('Test Page', 'test-page', tags: ['laravel']);
+
+    app(SiteGenerator::class)->generateAll();
+
+    expect(disk()->get('site/tags/laravel/index.html'))->toContain('Test Page');
+
+    app(DeletePage::class)('test-page');
+
+    expect(disk()->get('site/tags/laravel/index.html'))->not->toContain('Test Page');
 });

@@ -63,6 +63,21 @@ test('does not generate the page in the site when it is a draft', function () {
     expect(app(UpdatePageTitle::class)('draft-site-title', 'Renamed Draft Title'))->toBeOk();
 });
 
+test('updates the title of a published page in the pages of its tags', function () {
+    config()->set('pluma.tags.create_pages', true);
+
+    aTag('Laravel');
+    aPublishedPage('Old Title', 'custom-path', tags: ['laravel']);
+
+    app(SiteGenerator::class)->generateAll();
+
+    app(UpdatePageTitle::class)('custom-path', 'New Title');
+
+    expect(disk()->get('site/tags/laravel/index.html'))
+        ->toContain('New Title')
+        ->not->toContain('Old Title');
+});
+
 test('returns Error when the new title generates the path of the tag pages', function () {
     aPage('Original Title', 'original-title');
 
