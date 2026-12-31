@@ -1,7 +1,9 @@
 <?php
 
 use App\Domain\Editor\Page\DeleteDirectory;
+use App\Domain\Editor\Page\DeletePage;
 use App\Domain\Editor\Page\PublishPage;
+use App\Domain\Generator\SiteGenerator;
 
 test('deletes an empty directory', function () {
     disk()->makeDirectory('pages/posts');
@@ -16,7 +18,7 @@ test('deletes the directory in the generated site', function () {
 
     expect('site/posts')->toExistOnDisk();
 
-    repository()->delete((string) $page->path);
+    app(DeletePage::class)((string) $page->path);
 
     expect(app(DeleteDirectory::class)('posts'))->toBeTrue()
         ->and('site/posts')->toBeMissingFromDisk();
@@ -58,4 +60,30 @@ test('keeps the generated site of the page with the same path as the directory',
         ->and('pages/blog')->toBeMissingFromDisk()
         ->and('site/blog/index.html')->toExistOnDisk()
         ->and('site/blog/cover.txt')->toExistOnDisk();
+});
+
+test('keeps the generated tag pages', function (string $tagsPath, string $directory) {
+    config()->set('pluma.tags.create_pages', true);
+    config()->set('pluma.tags.pages_path', $tagsPath);
+
+    aTag('Laravel');
+    app(SiteGenerator::class)->generateTagPage('laravel');
+    disk()->makeDirectory("pages/$directory");
+
+    expect(app(DeleteDirectory::class)($directory))->toBeTrue()
+        ->and("pages/$directory")->toBeMissingFromDisk()
+        ->and("site/$tagsPath/laravel/index.html")->toExistOnDisk();
+})->with([
+    'in the directory of the tag pages' => ['tags', 'tags'],
+    'in a parent of that directory' => ['blog/tags', 'blog'],
+    'in the directory of a tag' => ['tags', 'tags/laravel'],
+]);
+
+test('keeps the resources copied to the directory in the generated site', function () {
+    disk()->put('resources/downloads/guide.txt', 'guide');
+    app(SiteGenerator::class)->generateAll();
+    disk()->makeDirectory('pages/downloads');
+
+    expect(app(DeleteDirectory::class)('downloads'))->toBeTrue()
+        ->and('site/downloads/guide.txt')->toExistOnDisk();
 });

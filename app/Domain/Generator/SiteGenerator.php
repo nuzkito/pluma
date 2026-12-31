@@ -237,11 +237,13 @@ class SiteGenerator
     }
 
     /**
-     * Remove a directory of the generated site with everything in it.
+     * Remove a directory of the generated site only when it is empty.
+     *
+     * It can still hold files that do not come from its pages, such as tag pages or resources.
      */
-    public function removeDirectory(string $path): void
+    public function removeEmptyDirectory(string $path): void
     {
-        $this->disk->deleteDirectory($this->sitePath($path));
+        (new PageDirectory($this->disk, $this->sitePath($path)))->prune();
     }
 
     public function copyPageFile(string $path, string $filename): void
