@@ -4,6 +4,7 @@ namespace App\Domain\Editor\Tag;
 
 use App\Domain\Editor\Page\Markdown;
 use App\Domain\FrontMatterDocument;
+use App\Domain\PageDirectory;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
@@ -92,7 +93,7 @@ class TagRepository
     public function delete(Tag $tag): void
     {
         $this->disk->delete(self::DIRECTORY_WHERE_TAGS_ARE_STORED."/{$tag->filename()}");
-        $this->disk->deleteDirectory("assets/{$tag->assetsPath()}");
+        (new PageDirectory($this->disk, "assets/{$tag->assetsPath()}"))->delete();
     }
 
     private function fromFile(string $filePath): Tag

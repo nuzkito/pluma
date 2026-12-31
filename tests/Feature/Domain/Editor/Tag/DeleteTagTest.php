@@ -43,3 +43,22 @@ test('removes the tag page and regenerates the pages that were tagged with it', 
     expect('site/tags/laravel')->toBeMissingFromDisk()
         ->and(disk()->get('site/tagged-post/index.html'))->not->toContain('/tags/laravel/');
 });
+
+test('keeps the assets and the generated site of the pages nested under the tag', function () {
+    config()->set('pluma.tags.create_pages', true);
+
+    aTag('Laravel');
+    aPublishedPage('Guide', 'tags/laravel/guide');
+    disk()->put('assets/tags/laravel/cover.txt', 'tag');
+    disk()->put('assets/tags/laravel/guide/photo.txt', 'page');
+    app(SiteGenerator::class)->generateTagPage('laravel');
+    app(SiteGenerator::class)->generatePage('tags/laravel/guide');
+
+    app(DeleteTag::class)('laravel');
+
+    expect('assets/tags/laravel/cover.txt')->toBeMissingFromDisk()
+        ->and('site/tags/laravel/index.html')->toBeMissingFromDisk()
+        ->and('assets/tags/laravel/guide/photo.txt')->toExistOnDisk()
+        ->and('site/tags/laravel/guide/index.html')->toExistOnDisk()
+        ->and('site/tags/laravel/guide/photo.txt')->toExistOnDisk();
+});
