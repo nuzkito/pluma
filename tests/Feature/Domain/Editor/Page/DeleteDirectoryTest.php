@@ -47,3 +47,15 @@ test('ignores the surrounding slashes of a directory', function () {
     expect(app(DeleteDirectory::class)('/posts/'))->toBeTrue()
         ->and('pages/posts')->toBeMissingFromDisk();
 });
+
+test('keeps the generated site of the page with the same path as the directory', function () {
+    aPage('Blog', 'blog');
+    disk()->put('assets/blog/cover.txt', 'blog');
+    disk()->makeDirectory('pages/blog');
+    app(PublishPage::class)('blog');
+
+    expect(app(DeleteDirectory::class)('blog'))->toBeTrue()
+        ->and('pages/blog')->toBeMissingFromDisk()
+        ->and('site/blog/index.html')->toExistOnDisk()
+        ->and('site/blog/cover.txt')->toExistOnDisk();
+});

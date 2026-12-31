@@ -8,6 +8,7 @@ class DeleteDirectory
 {
     public function __construct(
         private DirectoryRepository $directories,
+        private PageRepository $pages,
         private SiteGenerator $siteGenerator,
     ) {}
 
@@ -22,7 +23,10 @@ class DeleteDirectory
             return false;
         }
 
-        $this->siteGenerator->removeDirectory($path);
+        // A page with the same path as the directory keeps its generated files there.
+        if ($this->pages->findByPath($path) === null) {
+            $this->siteGenerator->removeDirectory($path);
+        }
 
         return true;
     }
