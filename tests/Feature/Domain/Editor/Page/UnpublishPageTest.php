@@ -48,3 +48,25 @@ test('unpublish keeps the nested pages in the generated site', function () {
         ->and('site/blog/post/index.html')->toExistOnDisk()
         ->and('site/blog/post/photo.txt')->toExistOnDisk();
 });
+
+test('unpublish removes the page from the pages of its tags', function () {
+    config()->set('pluma.tags.create_pages', true);
+
+    aTag('Laravel');
+    aTag('PHP');
+    aPage('Test Page', 'test-page', tags: ['laravel', 'php']);
+    aPage('Other Page', 'other-page', tags: ['laravel']);
+
+    app(PublishPage::class)('test-page');
+    app(PublishPage::class)('other-page');
+
+    expect(disk()->get('site/tags/laravel/index.html'))->toContain('Test Page')
+        ->and(disk()->get('site/tags/php/index.html'))->toContain('Test Page');
+
+    app(UnpublishPage::class)('test-page');
+
+    expect(disk()->get('site/tags/laravel/index.html'))
+        ->toContain('Other Page')
+        ->not->toContain('Test Page')
+        ->and(disk()->get('site/tags/php/index.html'))->not->toContain('Test Page');
+});

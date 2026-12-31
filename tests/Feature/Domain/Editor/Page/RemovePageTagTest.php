@@ -51,6 +51,7 @@ test('removes tag from published page and regenerates site', function () {
     mock(SiteGenerator::class, function ($mock) {
         $mock->shouldReceive('generatePage')->once()->with('published-remove-tag-test');
         $mock->shouldReceive('generateTagPage')->once()->with('php');
+        $mock->shouldReceive('generateTagPage')->once()->with('laravel');
         $mock->shouldReceive('regenerateIndex')->once();
     });
 

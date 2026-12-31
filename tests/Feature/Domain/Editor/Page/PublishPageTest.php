@@ -33,3 +33,14 @@ test('publish page always syncs site generation', function () {
     expect($result->isPublished())->toBeTrue()
         ->and("site/{$page->path}")->toExistOnDisk();
 });
+
+test('publish page adds it to the pages of its tags', function () {
+    config()->set('pluma.tags.create_pages', true);
+
+    aTag('Laravel');
+    aPage('Test Page', 'test-page', tags: ['laravel']);
+
+    app(PublishPage::class)('test-page');
+
+    expect(disk()->get('site/tags/laravel/index.html'))->toContain('Test Page');
+});

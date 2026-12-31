@@ -29,16 +29,19 @@ test('refresh leaves the site untouched for a draft', function () {
     expect('site/draft-refresh-test')->toBeMissingFromDisk();
 });
 
-test('refresh also generates the page of each given tag', function () {
+test('refresh also generates the pages of its tags and of the ones it no longer has', function () {
     config()->set('pluma.tags.create_pages', true);
 
     aTag('Laravel');
+    aTag('PHP');
+    disk()->put('site/tags/php/index.html', 'Tagged Refresh Test');
 
     $page = aPublishedPage('Tagged Refresh Test', 'tagged-refresh-test', tags: ['laravel']);
 
-    app(SiteSynchronizer::class)->refresh($page, 'laravel');
+    app(SiteSynchronizer::class)->refresh($page, 'php');
 
-    expect(disk()->get('site/tags/laravel/index.html'))->toContain('Tagged Refresh Test');
+    expect(disk()->get('site/tags/laravel/index.html'))->toContain('Tagged Refresh Test')
+        ->and(disk()->get('site/tags/php/index.html'))->not->toContain('Tagged Refresh Test');
 });
 
 test('refreshOrWithdraw generates a published page', function () {
@@ -98,7 +101,7 @@ test('withdraw removes the page and refreshes the index', function () {
 
     expect('site/withdraw-test/index.html')->toExistOnDisk();
 
-    app(SiteSynchronizer::class)->withdraw('withdraw-test');
+    app(SiteSynchronizer::class)->withdraw($page);
 
     expect('site/withdraw-test')->toBeMissingFromDisk();
 });

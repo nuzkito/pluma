@@ -17,6 +17,6 @@ class UnpublishPage
 
         $this->repository->save($page);
 
-        $this->site->withdraw($pagePath);
+        $this->site->withdraw($page);
     }
 }
