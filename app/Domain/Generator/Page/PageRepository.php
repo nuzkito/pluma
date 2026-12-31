@@ -5,6 +5,7 @@ namespace App\Domain\Generator\Page;
 use App\Domain\FrontMatterDocument;
 use App\Domain\Generator\Tag\Tag;
 use App\Domain\Generator\Tag\TagRepository;
+use App\Domain\PageFileReader;
 use Carbon\Carbon;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
@@ -15,8 +16,10 @@ class PageRepository
 {
     private Filesystem $disk;
 
-    public function __construct(private TagRepository $tags = new TagRepository)
-    {
+    public function __construct(
+        private TagRepository $tags = new TagRepository,
+        private PageFileReader $reader = new PageFileReader,
+    ) {
         $this->disk = Storage::disk('current');
     }
 
@@ -34,6 +37,7 @@ class PageRepository
         return collect($this->disk->allFiles('pages'))
             ->filter(fn (string $file) => Str::of($file)->endsWith('.md'))
             ->map(fn (string $file) => $this->fromFile($file, $tags))
+            ->filter()
             ->sortByDesc('created_at')
             ->values();
     }
@@ -60,26 +64,27 @@ class PageRepository
     /**
      * @param  Collection<string, Tag>  $tags
      */
-    private function fromFile(string $filePath, Collection $tags): Page
+    private function fromFile(string $filePath, Collection $tags): ?Page
     {
-        $document = FrontMatterDocument::parse($this->disk->get($filePath));
-        $metadata = $document->metadata;
+        return $this->reader->read($filePath, $this->disk->get($filePath), function (FrontMatterDocument $document) use ($tags): Page {
+            $metadata = $document->metadata;
 
-        return new Page(
-            title: $metadata['title'],
-            path: new PagePath($metadata['path']),
-            content: new Markdown($document->content),
-            created_at: Carbon::parse($metadata['created_at']),
-            published_at: $document->date('published_at'),
-            draft: $metadata['draft'] ?? false,
-            revised_at: $document->date('revised_at'),
-            rss: $metadata['rss'] ?? false,
-            tags: array_map(
-                fn (string $id) => $tags->get($id) ?? Tag::undefined($id),
-                $metadata['tags'] ?? [],
-            ),
-            cover_image: $metadata['cover_image'] ?? null,
-            type: $metadata['type'] ?? null,
-        );
+            return new Page(
+                title: $metadata['title'],
+                path: new PagePath($metadata['path']),
+                content: new Markdown($document->content),
+                created_at: Carbon::parse($metadata['created_at']),
+                published_at: $document->date('published_at'),
+                draft: $metadata['draft'] ?? false,
+                revised_at: $document->date('revised_at'),
+                rss: $metadata['rss'] ?? false,
+                tags: array_map(
+                    fn (string $id) => $tags->get($id) ?? Tag::undefined($id),
+                    $metadata['tags'] ?? [],
+                ),
+                cover_image: $metadata['cover_image'] ?? null,
+                type: $metadata['type'] ?? null,
+            );
+        });
     }
 }

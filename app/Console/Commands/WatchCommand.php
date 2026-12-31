@@ -45,6 +45,10 @@ class WatchCommand extends Command
             return;
         }
 
+        if (trim($result->errorOutput()) !== '') {
+            $this->line(trim($result->errorOutput(), "\n"));
+        }
+
         $this->info('Site regenerated.');
     }
 }

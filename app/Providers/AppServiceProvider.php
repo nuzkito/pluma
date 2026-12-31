@@ -8,18 +8,29 @@ use App\Domain\Generator\Page\PageRepository;
 use App\Domain\Generator\Page\YoutubeNocookieEmbedAdapter;
 use App\Domain\Generator\SiteGenerator;
 use App\Domain\Generator\Tag\TagRepository;
+use App\Domain\PageFileReader;
 use App\Domain\Settings\SiteConfigLoader;
+use App\Domain\SkippedPages;
+use App\Livewire\NotifySkippedPages;
 use Embed\Embed;
 use Illuminate\Foundation\AliasLoader;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Head\Facades\Head;
 use League\CommonMark\Extension\Embed\Bridge\OscaroteroEmbedAdapter;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->singletonIf(SkippedPages::class);
+
+        // Bound because the container ignores unbound classes in parameters that have a default value.
+        $this->app->bindIf(PageFileReader::class);
+
+        Livewire::componentHook(NotifySkippedPages::class);
+
         $this->app->singletonIf(
             TagRepository::class,
             fn () => new TagRepository,
@@ -27,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singletonIf(
             PageRepository::class,
-            fn () => new PageRepository(app(TagRepository::class)),
+            fn () => new PageRepository(app(TagRepository::class), app(PageFileReader::class)),
         );
 
         $this->app->singletonIf(

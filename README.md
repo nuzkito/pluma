@@ -73,6 +73,10 @@ While the server is running, the site is also regenerated when you add, change o
 
 The Markdown files and `pluma-settings.json` are not watched, so run `pluma generate` after changing them outside the editor. Regenerating the site does not remove the output of deleted files: empty the `site/` folder first to get rid of it.
 
+### Pages with errors
+
+Every page needs at least a `title`, a `path` and a `created_at` in its metadata. When a file in `pages/` lacks any of them, or its metadata cannot be read, Pluma skips that page and generates the rest of the site. The skipped file is shown as a warning in the terminal, or in a notification when it happens in the editor.
+
 ## Templates
 
 The templates of your site live in the `views/` directory and are plain [Blade](https://laravel.com/docs/blade) files, so you can edit them freely. Pluma renders one view per kind of output:

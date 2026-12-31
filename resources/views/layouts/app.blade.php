@@ -42,7 +42,9 @@
         {{ $slot }}
     </flux:main>
 
-    <flux:toast />
+    <flux:toast.group>
+        <flux:toast />
+    </flux:toast.group>
 
     @livewireScripts
     @fluxScripts

@@ -32,7 +32,7 @@ class MoveTagPages
             return new Ok(null);
         }
 
-        if ($this->directories->exists($newPath) || $this->pages->findByPath($newPath) !== null) {
+        if ($this->directories->exists($newPath) || $this->pages->pathExists($newPath)) {
             return new Error('A page or directory with this path already exists.');
         }
 

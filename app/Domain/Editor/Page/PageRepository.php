@@ -4,6 +4,7 @@ namespace App\Domain\Editor\Page;
 
 use App\Domain\FrontMatterDocument;
 use App\Domain\PageDirectory;
+use App\Domain\PageFileReader;
 use Carbon\Carbon;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
@@ -16,7 +17,7 @@ class PageRepository
 
     private Filesystem $disk;
 
-    public function __construct()
+    public function __construct(private PageFileReader $reader = new PageFileReader)
     {
         $this->disk = Storage::disk('current');
     }
@@ -43,6 +44,7 @@ class PageRepository
         return collect($this->disk->files($path))
             ->filter(fn (string $file) => Str::of($file)->endsWith('.md'))
             ->map($this->fromFile(...))
+            ->filter()
             ->sortByDesc('created_at')
             ->values();
     }
@@ -123,6 +125,11 @@ class PageRepository
             return false;
         }
 
+        // The file may belong to a page that is skipped because its metadata is invalid.
+        if ($this->disk->exists(self::BASE_DIRECTORY."/$path.md")) {
+            return true;
+        }
+
         return $this->searchByDirectory(Directory::containing($path)->path)
             ->contains(fn (Page $page) => (string) $page->path === $path);
     }
@@ -139,27 +146,29 @@ class PageRepository
         return collect($this->disk->allFiles(self::BASE_DIRECTORY))
             ->filter(fn (string $file) => Str::of($file)->endsWith('.md'))
             ->map($this->fromFile(...))
+            ->filter()
             ->values();
     }
 
-    private function fromFile(string $filePath): Page
+    private function fromFile(string $filePath): ?Page
     {
-        $document = FrontMatterDocument::parse($this->disk->get($filePath));
-        $metadata = $document->metadata;
+        return $this->reader->read($filePath, $this->disk->get($filePath), function (FrontMatterDocument $document): Page {
+            $metadata = $document->metadata;
 
-        return new Page(
-            title: $metadata['title'],
-            path: new PagePath($metadata['path']),
-            content: new Markdown($document->content),
-            created_at: Carbon::parse($metadata['created_at']),
-            published_at: $document->date('published_at'),
-            draft: $metadata['draft'] ?? false,
-            revised_at: $document->date('revised_at'),
-            rss: $metadata['rss'] ?? false,
-            tags: $metadata['tags'] ?? [],
-            cover_image: $metadata['cover_image'] ?? null,
-            type: $metadata['type'] ?? null,
-        );
+            return new Page(
+                title: $metadata['title'],
+                path: new PagePath($metadata['path']),
+                content: new Markdown($document->content),
+                created_at: Carbon::parse($metadata['created_at']),
+                published_at: $document->date('published_at'),
+                draft: $metadata['draft'] ?? false,
+                revised_at: $document->date('revised_at'),
+                rss: $metadata['rss'] ?? false,
+                tags: $metadata['tags'] ?? [],
+                cover_image: $metadata['cover_image'] ?? null,
+                type: $metadata['type'] ?? null,
+            );
+        });
     }
 
     private function moveFiles(string $oldPath, Page $page): void

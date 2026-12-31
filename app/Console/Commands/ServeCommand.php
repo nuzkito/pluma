@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\WarnsAboutSkippedPages;
 use App\Domain\Generator\SiteGenerator;
 use Composer\Autoload\ClassLoader;
 use Illuminate\Console\Command;
@@ -15,6 +16,8 @@ use Uri\Rfc3986\Uri;
 
 class ServeCommand extends Command
 {
+    use WarnsAboutSkippedPages;
+
     private const int DEFAULT_EDITOR_PORT = 8000;
 
     private const int DEFAULT_PREVIEW_PORT = 8001;
@@ -49,6 +52,7 @@ class ServeCommand extends Command
     {
         $this->info('Generating static site...');
         $this->laravel->make(SiteGenerator::class)->generateAll();
+        $this->warnAboutSkippedPages();
         $this->info('Site generated.');
     }
 
