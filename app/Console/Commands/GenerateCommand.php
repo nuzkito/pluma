@@ -2,14 +2,14 @@
 
 namespace App\Console\Commands;
 
-use App\Console\Commands\Concerns\WarnsAboutSkippedPages;
+use App\Console\Commands\Concerns\WarnsAboutSkippedFiles;
 use App\Domain\Generator\SiteGenerator;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 
 class GenerateCommand extends Command
 {
-    use WarnsAboutSkippedPages;
+    use WarnsAboutSkippedFiles;
 
     protected $signature = 'pluma:generate';
 
@@ -23,7 +23,7 @@ class GenerateCommand extends Command
 
         $generator->generateAll();
 
-        $this->warnAboutSkippedPages();
+        $this->warnAboutSkippedFiles();
 
         $this->info('Site generated in: '.Storage::disk('current')->path('/'));
 

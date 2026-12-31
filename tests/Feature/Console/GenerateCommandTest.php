@@ -266,3 +266,19 @@ test('does not warn when every page can be generated', function () {
         ->doesntExpectOutputToContain('skipped')
         ->assertSuccessful();
 });
+
+test('skips the tags with invalid metadata and warns about their files', function () {
+    config()->set('pluma.tags.create_pages', true);
+
+    aTag('Laravel');
+    aPublishedPage('Hello World', 'hello-world', tags: ['laravel', 'broken']);
+    disk()->put('tags/broken.md', "---\nname: [Broken\n---\n");
+
+    artisan('pluma:generate')
+        ->expectsOutputToContain('Warning: skipped tags/broken.md. Invalid metadata:')
+        ->assertSuccessful();
+
+    expect('site/hello-world/index.html')->toExistOnDisk()
+        ->and('site/tags/laravel/index.html')->toExistOnDisk()
+        ->and('site/tags/broken')->toBeMissingFromDisk();
+});

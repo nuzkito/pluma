@@ -2,9 +2,9 @@
 
 namespace App\Domain\Editor\Page;
 
+use App\Domain\DocumentReader;
 use App\Domain\FrontMatterDocument;
 use App\Domain\PageDirectory;
-use App\Domain\PageFileReader;
 use Carbon\Carbon;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
@@ -17,7 +17,7 @@ class PageRepository
 
     private Filesystem $disk;
 
-    public function __construct(private PageFileReader $reader = new PageFileReader)
+    public function __construct(private DocumentReader $reader = new DocumentReader)
     {
         $this->disk = Storage::disk('current');
     }
@@ -168,7 +168,7 @@ class PageRepository
                 cover_image: $metadata['cover_image'] ?? null,
                 type: $metadata['type'] ?? null,
             );
-        });
+        }, requiredMetadata: ['title', 'path', 'created_at']);
     }
 
     private function moveFiles(string $oldPath, Page $page): void

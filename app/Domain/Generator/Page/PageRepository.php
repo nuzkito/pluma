@@ -2,10 +2,10 @@
 
 namespace App\Domain\Generator\Page;
 
+use App\Domain\DocumentReader;
 use App\Domain\FrontMatterDocument;
 use App\Domain\Generator\Tag\Tag;
 use App\Domain\Generator\Tag\TagRepository;
-use App\Domain\PageFileReader;
 use Carbon\Carbon;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
@@ -18,7 +18,7 @@ class PageRepository
 
     public function __construct(
         private TagRepository $tags = new TagRepository,
-        private PageFileReader $reader = new PageFileReader,
+        private DocumentReader $reader = new DocumentReader,
     ) {
         $this->disk = Storage::disk('current');
     }
@@ -85,6 +85,6 @@ class PageRepository
                 cover_image: $metadata['cover_image'] ?? null,
                 type: $metadata['type'] ?? null,
             );
-        });
+        }, requiredMetadata: ['title', 'path', 'created_at']);
     }
 }

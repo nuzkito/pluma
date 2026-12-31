@@ -2,6 +2,7 @@
 
 namespace App\Domain\Generator\Tag;
 
+use App\Domain\DocumentReader;
 use App\Domain\FrontMatterDocument;
 use App\Domain\Generator\Page\Markdown;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -15,7 +16,7 @@ class TagRepository
 
     private Filesystem $disk;
 
-    public function __construct()
+    public function __construct(private DocumentReader $reader = new DocumentReader)
     {
         $this->disk = Storage::disk('current');
     }
@@ -32,6 +33,7 @@ class TagRepository
         return collect($this->disk->files(self::BASE_DIRECTORY))
             ->filter(fn (string $file) => Str::of($file)->endsWith('.md'))
             ->map($this->fromFile(...))
+            ->filter()
             ->sortBy(fn (Tag $tag) => mb_strtolower($tag->name))
             ->keyBy('id');
     }
@@ -47,18 +49,19 @@ class TagRepository
         return $this->fromFile($filePath);
     }
 
-    private function fromFile(string $filePath): Tag
+    private function fromFile(string $filePath): ?Tag
     {
-        $document = FrontMatterDocument::parse($this->disk->get($filePath));
-        $metadata = $document->metadata;
-        $id = basename($filePath, '.md');
+        return $this->reader->read($filePath, $this->disk->get($filePath), function (FrontMatterDocument $document) use ($filePath): Tag {
+            $metadata = $document->metadata;
+            $id = basename($filePath, '.md');
 
-        return new Tag(
-            id: $id,
-            name: $metadata['name'] ?? $id,
-            slug: $metadata['slug'] ?? $id,
-            content: new Markdown($document->content),
-            cover_image: $metadata['cover_image'] ?? null,
-        );
+            return new Tag(
+                id: $id,
+                name: $metadata['name'] ?? $id,
+                slug: $metadata['slug'] ?? $id,
+                content: new Markdown($document->content),
+                cover_image: $metadata['cover_image'] ?? null,
+            );
+        });
     }
 }
