@@ -62,3 +62,11 @@ test('does not generate the page in the site when it is a draft', function () {
 
     expect(app(UpdatePageTitle::class)('draft-site-title', 'Renamed Draft Title'))->toBeOk();
 });
+
+test('returns Error when the new title generates the path of the tag pages', function () {
+    aPage('Original Title', 'original-title');
+
+    expect(app(UpdatePageTitle::class)('original-title', 'Tags'))->toBeError('This title generates a path reserved for the tag pages.')
+        ->and(repository()->findByPath('original-title')->title)->toBe('Original Title')
+        ->and('pages/tags.md')->toBeMissingFromDisk();
+});

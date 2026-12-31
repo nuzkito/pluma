@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Editor\Page\DirectoryRepository;
+use App\Domain\Editor\Tag\TagPagesPath;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -22,6 +23,12 @@ new class extends Component {
         ]);
 
         $path = trim("{$this->directory}/{$validated['name']}", '/');
+
+        if (TagPagesPath::reserves($path)) {
+            $this->addError('name', 'This path is reserved for the tag pages.');
+
+            return;
+        }
 
         if ($directories->exists($path)) {
             $this->addError('name', 'This directory already exists.');
