@@ -5,6 +5,7 @@ namespace App\Domain\Editor\Tag;
 use App\Domain\Editor\Page\Markdown;
 use App\Domain\FrontMatterDocument;
 use App\Domain\PageDirectory;
+use Carbon\Carbon;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
@@ -100,7 +101,11 @@ class TagRepository
     {
         $document = FrontMatterDocument::parse($this->disk->get($filePath));
         $id = basename($filePath, '.md');
+        $metadata = $document->metadata;
 
-        return $this->mapper->fromFrontMatter($id, $document->metadata, new Markdown($document->content));
+        // Tags written by hand may lack it, and the site is generated with them anyway.
+        $metadata['created_at'] ??= Carbon::createFromTimestamp($this->disk->lastModified($filePath))->toIso8601String();
+
+        return $this->mapper->fromFrontMatter($id, $metadata, new Markdown($document->content));
     }
 }
