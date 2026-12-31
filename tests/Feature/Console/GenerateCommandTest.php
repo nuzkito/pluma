@@ -237,3 +237,32 @@ test('renders markdown content as html', function () {
 
     expect($html)->toContain('<h1>Hello World</h1>');
 });
+
+test('skips the pages with missing or invalid metadata and warns about their files', function (string $contents, string $reason) {
+    aPublishedPage('Hello World', 'hello-world');
+    disk()->put('pages/notes/broken.md', $contents);
+
+    artisan('pluma:generate')
+        ->expectsOutputToContain('Warning: skipped pages/notes/broken.md.')
+        ->expectsOutputToContain($reason)
+        ->assertSuccessful();
+
+    expect('site/hello-world/index.html')->toExistOnDisk()
+        ->and(disk()->get('site/index.html'))->toContain('Hello World')
+        ->and('site/notes')->toBeMissingFromDisk();
+})->with([
+    'no metadata' => ['# Just content', 'Missing metadata: title, path, created_at.'],
+    'an empty file' => ['', 'Missing metadata: title, path, created_at.'],
+    'some metadata missing' => ["---\npath: notes/broken\ncreated_at: '2025-01-01'\n---\n", 'Missing metadata: title.'],
+    'invalid YAML' => ["---\ntitle: [Broken\n---\n", 'Invalid metadata:'],
+    'metadata that is not a list of values' => ["---\nBroken\n---\n", 'a value has the wrong type'],
+    'an invalid date' => ["---\ntitle: Broken\npath: notes/broken\ncreated_at: someday\n---\n", 'Invalid metadata:'],
+]);
+
+test('does not warn when every page can be generated', function () {
+    aPublishedPage('Hello World', 'hello-world');
+
+    artisan('pluma:generate')
+        ->doesntExpectOutputToContain('skipped')
+        ->assertSuccessful();
+});

@@ -68,3 +68,14 @@ test('shows the error and keeps watching when the site cannot be regenerated', f
 
     expect($output)->toContain('Undefined variable $titel', 'Site regenerated.');
 });
+
+test('shows the warnings of the site generation', function () {
+    Process::fake(['*' => Process::result(errorOutput: 'Warning: skipped pages/broken.md.')]);
+
+    $output = watchDuring(
+        fn () => disk()->put('resources/styles.css', 'body { color: rebeccapurple }'),
+        fn () => null,
+    );
+
+    expect($output)->toContain('skipped pages/broken.md.', 'Site regenerated.');
+});

@@ -386,3 +386,15 @@ test('all() is equivalent to searchByDirectory() at the root', function () {
         ->toBe($repository->searchByDirectory('')->pluck('title')->all())
         ->and($repository->all())->toHaveCount(1);
 });
+
+test('skips the pages without metadata, but keeps their path taken', function () {
+    Storage::fake('current');
+    disk()->put('pages/broken.md', '# Just content');
+    disk()->put('pages/valid.md', "---\ntitle: Valid\npath: valid\ncreated_at: '2025-01-01T00:00:00+00:00'\n---\n");
+
+    $repository = new PageRepository;
+
+    expect($repository->all()->map(fn (Page $page) => $page->title)->all())->toBe(['Valid'])
+        ->and($repository->findByPath('broken'))->toBeNull()
+        ->and($repository->pathExists('broken'))->toBeTrue();
+});

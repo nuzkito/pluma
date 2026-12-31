@@ -12,6 +12,7 @@ use App\Domain\Error;
 use App\Domain\Generator\Page\PageRepository as GeneratorPageRepository;
 use App\Domain\Generator\Tag\TagRepository as GeneratorTagRepository;
 use App\Domain\Ok;
+use App\Domain\PageFileReader;
 use App\Domain\Settings\SiteConfigLoader;
 use Carbon\Carbon;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -115,11 +116,11 @@ function initializeSite(string $fakeDiskName = 'current'): void
     Storage::disk('current')->makeDirectory('pages');
 
     app()->instance(SiteConfigLoader::class, new SiteConfigLoader(Storage::disk('current')));
-    app()->instance(EditorPageRepository::class, new EditorPageRepository);
+    app()->instance(EditorPageRepository::class, new EditorPageRepository(app(PageFileReader::class)));
     app()->instance(EditorTagRepository::class, new EditorTagRepository);
     app()->instance(TypeRepository::class, new TypeRepository);
     app()->instance(GeneratorTagRepository::class, new GeneratorTagRepository);
-    app()->instance(GeneratorPageRepository::class, new GeneratorPageRepository(app(GeneratorTagRepository::class)));
+    app()->instance(GeneratorPageRepository::class, new GeneratorPageRepository(app(GeneratorTagRepository::class), app(PageFileReader::class)));
 }
 
 function disk(): Filesystem
