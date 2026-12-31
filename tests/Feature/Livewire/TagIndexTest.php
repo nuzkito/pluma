@@ -29,3 +29,12 @@ test('warns that the site has no tag pages while they are disabled', function ()
     Livewire::test('pages::tag.index')
         ->assertDontSee('Tag pages are disabled');
 });
+
+test('a tag without metadata does not break the lists of tags and pages', function () {
+    aPage('Tagged Page', 'tagged-page', tags: ['laravel']);
+    disk()->put('tags/laravel.md', 'All about Laravel');
+
+    Livewire::test('pages::tag.index')->assertSee('laravel');
+    Livewire::test('pages::page.index')->assertSee('Tagged Page')->assertSee('laravel');
+    Livewire::test('pages::tag.edit', ['id' => 'laravel'])->assertOk();
+});

@@ -3,6 +3,7 @@
 use App\Domain\Editor\Page\Markdown;
 use App\Domain\Editor\Tag\Tag;
 use App\Domain\Editor\Tag\TagRepository;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -64,4 +65,16 @@ test('builds a new id from the name that no other tag uses', function () {
 
     expect($repository->nextId('Cosas Varias!'))->toBe('cosas-varias-2')
         ->and($repository->nextId('!!!'))->toBe('tag');
+});
+
+test('a tag without metadata takes its name from the id and its date from the file', function () {
+    disk()->put('tags/laravel.md', 'All about Laravel');
+    touch(disk()->path('tags/laravel.md'), Carbon::parse('2025-01-01T10:00:00+00:00')->getTimestamp());
+
+    $tag = (new TagRepository)->find('laravel');
+
+    expect($tag->name)->toBe('laravel')
+        ->and($tag->slug)->toBe('laravel')
+        ->and((string) $tag->content)->toBe('All about Laravel')
+        ->and($tag->created_at->toIso8601String())->toBe('2025-01-01T10:00:00+00:00');
 });
