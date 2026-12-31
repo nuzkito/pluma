@@ -159,3 +159,15 @@ test('does nothing when page does not exist', function () {
 
     expect(true)->toBeTrue();
 });
+
+test('keeps the assets of the nested pages when the last asset is deleted', function () {
+    aPage('Blog', 'blog');
+    aPage('Post', 'blog/post');
+    disk()->put('assets/blog/cover.txt', 'blog');
+    disk()->put('assets/blog/post/photo.txt', 'post');
+
+    app(DeleteAsset::class)('blog', 'cover.txt');
+
+    expect('assets/blog/cover.txt')->toBeMissingFromDisk()
+        ->and('assets/blog/post/photo.txt')->toExistOnDisk();
+});

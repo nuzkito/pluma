@@ -3,6 +3,7 @@
 namespace App\Domain\Editor\Asset;
 
 use App\Domain\Editor\Page\PagePath;
+use App\Domain\PageDirectory;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Storage;
 
@@ -37,11 +38,7 @@ class AssetRepository
 
     public function pruneEmptyDirectory(PagePath $pagePath): void
     {
-        $directory = $this->directoryPath($pagePath);
-
-        if ($this->disk->exists($directory) && empty($this->disk->files($directory))) {
-            $this->disk->deleteDirectory($directory);
-        }
+        (new PageDirectory($this->disk, $this->directoryPath($pagePath)))->prune();
     }
 
     public function exists(PagePath $pagePath, string $filename): bool

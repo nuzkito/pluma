@@ -51,3 +51,23 @@ test('delete page does not touch site files when deleting draft', function () {
 
     expect("site/{$page->path}")->toBeMissingFromDisk();
 });
+
+test('delete page keeps the assets and the generated site of its nested pages', function () {
+    aPage('Blog', 'blog');
+    aPage('Post', 'blog/post');
+    disk()->put('assets/blog/cover.txt', 'blog');
+    disk()->put('assets/blog/post/photo.txt', 'post');
+
+    app(PublishPage::class)('blog');
+    app(PublishPage::class)('blog/post');
+
+    app(DeletePage::class)('blog');
+
+    expect('assets/blog/cover.txt')->toBeMissingFromDisk()
+        ->and('site/blog/index.html')->toBeMissingFromDisk()
+        ->and('site/blog/cover.txt')->toBeMissingFromDisk()
+        ->and('pages/blog/post.md')->toExistOnDisk()
+        ->and('assets/blog/post/photo.txt')->toExistOnDisk()
+        ->and('site/blog/post/index.html')->toExistOnDisk()
+        ->and('site/blog/post/photo.txt')->toExistOnDisk();
+});

@@ -22,7 +22,7 @@ class DeleteDirectory
             return false;
         }
 
-        $this->siteGenerator->removePage($path);
+        $this->siteGenerator->removeDirectory($path);
 
         return true;
     }
