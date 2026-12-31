@@ -99,3 +99,11 @@ test('keeps the assets and the generated site of the nested pages', function (st
     'outside the old path' => 'news',
     'nested under the old path' => 'blog/news',
 ]);
+
+test('returns Error and keeps the page when the new path is reserved for the tag pages', function (string $newPath) {
+    aPage('Reserved Path Test', 'reserved-path-test');
+
+    expect(app(UpdatePagePath::class)('reserved-path-test', $newPath))->toBeError('This path is reserved for the tag pages.')
+        ->and('pages/reserved-path-test.md')->toExistOnDisk()
+        ->and('pages/tags')->toBeMissingFromDisk();
+})->with(['tags', 'tags/laravel']);

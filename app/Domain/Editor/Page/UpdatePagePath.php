@@ -2,6 +2,7 @@
 
 namespace App\Domain\Editor\Page;
 
+use App\Domain\Editor\Tag\TagPagesPath;
 use App\Domain\Error;
 use App\Domain\Ok;
 use App\Domain\Result;
@@ -17,6 +18,10 @@ class UpdatePagePath
     {
         if (! PagePath::isValid($newPath)) {
             return new Error('The path cannot contain empty, "." or ".." segments, backslashes or control characters.');
+        }
+
+        if ($newPath !== $path && TagPagesPath::reserves($newPath)) {
+            return new Error('This path is reserved for the tag pages.');
         }
 
         if ($this->repository->pathExists($newPath, $path)) {

@@ -84,4 +84,13 @@ describe('create draft', function () {
         expect((string) repository()->all()->first()->path)->toBe('draft')
             ->and((string) repository()->searchByDirectory('posts')->first()->path)->toBe('posts/draft');
     });
+
+    test('does not create a draft in the directory of the tag pages', function () {
+        Livewire::test('create-draft', ['directory' => 'tags'])
+            ->call('create')
+            ->assertHasErrors('path')
+            ->assertSee('This path is reserved for the tag pages.');
+
+        expect('pages/tags')->toBeMissingFromDisk();
+    });
 });

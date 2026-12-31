@@ -77,3 +77,29 @@ test('creates a directory inside a numeric directory', function () {
 
     expect('pages/2025/january')->toExistOnDisk();
 });
+
+test('rejects the directory of the tag pages', function (string $tagsPath, string $directory, string $name) {
+    config()->set('pluma.tags.pages_path', $tagsPath);
+
+    Livewire::withQueryParams(['directory' => $directory])
+        ->test('pages::page.create-directory')
+        ->set('name', $name)
+        ->call('create')
+        ->assertHasErrors('name');
+
+    expect("pages/$directory/$name")->toBeMissingFromDisk();
+})->with([
+    'at the root' => ['tags', '', 'tags'],
+    'nested in another directory' => ['blog/tags', 'blog', 'tags'],
+    'inside the tag pages' => ['tags', 'tags', 'laravel'],
+]);
+
+test('creates a directory with the name of the tag pages in another directory', function () {
+    Livewire::withQueryParams(['directory' => 'posts'])
+        ->test('pages::page.create-directory')
+        ->set('name', 'tags')
+        ->call('create')
+        ->assertHasNoErrors();
+
+    expect('pages/posts/tags')->toExistOnDisk();
+});
