@@ -2,6 +2,7 @@
 
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 use function Pest\Laravel\artisan;
 
@@ -281,4 +282,14 @@ test('skips the tags with invalid metadata and warns about their files', functio
     expect('site/hello-world/index.html')->toExistOnDisk()
         ->and('site/tags/laravel/index.html')->toExistOnDisk()
         ->and('site/tags/broken')->toBeMissingFromDisk();
+});
+
+test('fails without generating anything when there is no site', function () {
+    Storage::fake('current');
+
+    artisan('pluma:generate')
+        ->expectsOutputToContain('There is no Pluma site in')
+        ->assertFailed();
+
+    expect(disk()->allFiles())->toBe([]);
 });

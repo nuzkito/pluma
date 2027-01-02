@@ -32,14 +32,14 @@ Make sure the Composer global vendor/bin directory is in your system’s PATH, s
 Navigate to an empty directory and run:
 
 ```bash
-pluma new
+pluma serve
 ```
 
-This scaffolds a fresh project, creating directories for content, templates, assets, etc., along with example files.
+Then open the editor at http://127.0.0.1:8000. When the directory has no Pluma site, it asks for the title, the description and the language of yours and creates it, with its templates, styles and settings. Pluma looks for the `pluma-settings.json` file to know if there is a site, and never overwrites the files that are already in the directory.
 
 ### Build the site
 
-Once the scaffold is in place, generate the static website:
+Once the site is created, generate the static website:
 
 ```bash
 pluma generate
@@ -278,7 +278,7 @@ To try Pluma while developing it, run:
 docker compose up
 ```
 
-This scaffolds a test site with `pluma new` inside the container, starts `pluma serve` and runs the Vite dev server:
+This scaffolds a test site inside the container, starts `pluma serve` and runs the Vite dev server:
 
 - Editor: http://127.0.0.1:8000
 - Site preview: http://127.0.0.1:8001

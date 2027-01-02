@@ -85,7 +85,7 @@ WORKDIR /pluma
 
 ENTRYPOINT ["composer"]
 
-# Build stage: install dependencies and scaffold the test site with `pluma new`,
+# Build stage: install dependencies and scaffold the test site from template/,
 # filled with the example content from demo/.
 FROM composer-cli AS builder
 
@@ -96,7 +96,7 @@ RUN --mount=type=cache,target=/tmp/composer/cache \
 
 WORKDIR /site
 
-RUN php /pluma/bin/pluma new
+RUN cp -a /pluma/template/. /site/
 
 # The scaffold has no pages and /site is built from scratch every time the
 # container is recreated, so the image ships an example site: a page with
