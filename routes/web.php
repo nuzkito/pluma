@@ -3,28 +3,33 @@
 use App\Http\Controllers\Asset\ShowAssetController;
 use App\Http\Controllers\Asset\ShowSiteAssetController;
 use App\Http\Controllers\Asset\ShowTagAssetController;
+use App\Http\Middleware\RedirectToOnboarding;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/pages');
+Route::livewire('/onboarding', 'pages::onboarding')->name('onboarding');
 
-Route::livewire('/settings', 'pages::settings')->name('settings.index');
+Route::middleware(RedirectToOnboarding::class)->group(function (): void {
+    Route::redirect('/', '/pages');
 
-Route::get('/assets/{filename}', ShowSiteAssetController::class)->name('site-assets.show');
+    Route::livewire('/settings', 'pages::settings')->name('settings.index');
 
-Route::livewire('/pages/{path}/edit', 'pages::page.edit')->where('path', '.*')->name('pages.edit');
+    Route::get('/assets/{filename}', ShowSiteAssetController::class)->name('site-assets.show');
 
-Route::get('/pages/{path}/assets/{filename}', ShowAssetController::class)->where('path', '.*')->name('assets.show');
+    Route::livewire('/pages/{path}/edit', 'pages::page.edit')->where('path', '.*')->name('pages.edit');
 
-Route::livewire('/tags', 'pages::tag.index')->name('tags.index');
+    Route::get('/pages/{path}/assets/{filename}', ShowAssetController::class)->where('path', '.*')->name('assets.show');
 
-Route::livewire('/tags/{id}/edit', 'pages::tag.edit')->name('tags.edit');
+    Route::livewire('/tags', 'pages::tag.index')->name('tags.index');
 
-Route::get('/tags/{id}/assets/{filename}', ShowTagAssetController::class)->name('tags.assets.show');
+    Route::livewire('/tags/{id}/edit', 'pages::tag.edit')->name('tags.edit');
 
-Route::livewire('/types', 'pages::type.index')->name('types.index');
+    Route::get('/tags/{id}/assets/{filename}', ShowTagAssetController::class)->name('tags.assets.show');
 
-Route::livewire('/types/{id}/edit', 'pages::type.edit')->name('types.edit');
+    Route::livewire('/types', 'pages::type.index')->name('types.index');
 
-Route::livewire('/directories/create', 'pages::page.create-directory')->name('directories.create');
+    Route::livewire('/types/{id}/edit', 'pages::type.edit')->name('types.edit');
 
-Route::livewire('/pages/{directory?}', 'pages::page.index')->where('directory', '.*')->name('pages.index');
+    Route::livewire('/directories/create', 'pages::page.create-directory')->name('directories.create');
+
+    Route::livewire('/pages/{directory?}', 'pages::page.index')->where('directory', '.*')->name('pages.index');
+});

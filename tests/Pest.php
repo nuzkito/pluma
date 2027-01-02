@@ -105,7 +105,7 @@ expect()->extend('toBeMissingFromDisk', function () {
 /**
  * Scaffold a new site on a faked disk, and rebind the repositories that hold on to the old one.
  *
- * Copies the template directly, as `pluma:new` does, to not boot the console on every test.
+ * Copies the template directly, instead of creating the site as the onboarding does, to not generate it on every test.
  *
  * @param  string  $fakeDiskName  The directory under storage/framework/testing/disks that holds the site.
  */

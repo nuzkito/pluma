@@ -2,6 +2,7 @@
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Storage;
 
 use function Pest\Laravel\artisan;
 
@@ -182,4 +183,22 @@ test('shows the output of every process while the editor is running, and ends wi
 
     expect($output)->toContain('editor 1', 'preview 1', 'watcher 1', 'editor 3')
         ->and(strpos($output, 'preview 1'))->toBeLessThan(strpos($output, 'editor 3'));
+});
+
+test('starts the servers without generating the site when there is none, to create it from the editor', function () {
+    Storage::fake('current');
+    Process::fake();
+
+    artisan('pluma:serve')
+        ->expectsOutputToContain('There is no Pluma site in')
+        ->expectsOutputToContain('Open http://127.0.0.1:8000 to create it.')
+        ->doesntExpectOutputToContain('Generating static site')
+        ->assertSuccessful();
+
+    expect('site')->toExistOnDisk()
+        ->and(disk()->allFiles())->toBe([]);
+
+    Process::assertRan(fn ($process) => $process->command[2] === 'serve');
+    Process::assertRan(fn ($process) => $process->command[1] === '-S');
+    Process::assertRan(fn ($process) => $process->command[2] === 'pluma:watch');
 });

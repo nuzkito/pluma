@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Console\Commands\Concerns\WarnsAboutSkippedFiles;
 use App\Domain\Generator\SiteGenerator;
+use App\Domain\Onboarding\SiteInstallation;
 use Composer\Autoload\ClassLoader;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Process\InvokedProcess;
@@ -36,7 +37,13 @@ class ServeCommand extends Command
             return self::FAILURE;
         }
 
-        $this->generateSite();
+        $installation = $this->laravel->make(SiteInstallation::class);
+
+        if ($installation->exists()) {
+            $this->generateSite();
+        } else {
+            $this->prepareOnboarding($installation);
+        }
 
         $servers = $this->startServers($host);
         $watcher = $this->startWatcher();
@@ -54,6 +61,15 @@ class ServeCommand extends Command
         $this->laravel->make(SiteGenerator::class)->generateAll();
         $this->warnAboutSkippedFiles();
         $this->info('Site generated.');
+    }
+
+    private function prepareOnboarding(SiteInstallation $installation): void
+    {
+        // The preview server does not start without the directory it serves.
+        Storage::disk('current')->makeDirectory('site');
+
+        $this->info("There is no Pluma site in {$installation->path()}");
+        $this->info('Open '.config('pluma.editor_url').' to create it.');
     }
 
     private function startServers(string $host): InvokedProcessPool

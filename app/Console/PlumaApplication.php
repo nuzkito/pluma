@@ -3,7 +3,6 @@
 namespace App\Console;
 
 use App\Console\Commands\GenerateCommand;
-use App\Console\Commands\NewCommand;
 use App\Console\Commands\ServeCommand;
 use Composer\InstalledVersions;
 use Illuminate\Console\Application as IlluminateConsoleApplication;
@@ -53,7 +52,6 @@ class PlumaApplication extends IlluminateConsoleApplication
     {
         $commands = [
             ServeCommand::class => 'serve',
-            NewCommand::class => 'new',
             GenerateCommand::class => 'generate',
         ];
 
